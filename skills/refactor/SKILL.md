@@ -1,0 +1,35 @@
+---
+name: refactor
+description: Use when improving code structure, readability, or maintainability without changing behavior.
+---
+
+# Refactor Skill
+
+## Goal
+
+Improve code quality without changing external behavior.
+
+## Steps
+
+1. Capture the current output, exit status, and side effects through the affected entry point where applicable
+2. Preserve existing tests
+3. Refactor in small, safe steps
+4. Remove duplication
+5. Improve naming and structure
+6. Run [end-to-end verification](../../AGENTS.md#end-to-end-verification-for-each-bite) and compare the rebuilt `imd` CLI or other affected entry point with the baseline
+
+## Rules
+
+- Do not change behavior
+- Do not add new features
+- Do not refactor unrelated code
+- Keep diffs focused
+- Prefer readability over cleverness
+
+## Final Check
+
+- Does behavior remain the same?
+- Is the end-to-end comparison recorded?
+- Are changes easier to understand?
+- Is the diff focused?
+- Did any unrelated code change?
