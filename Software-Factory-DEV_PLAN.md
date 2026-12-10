@@ -15,7 +15,7 @@ ImmortalDoc is the pilot. The runner owns worktrees, agent dispatch, retries, ev
 ## Phase checklist
 
 - [x] Phase 1 — Define the run contract and prepare the checkout
-- [ ] Phase 2 — Implement one bite and publish its draft PR
+- [x] Phase 2 — Implement one bite and publish its draft PR
 - [ ] Phase 3 — Collect QA evidence and independent review
 - [ ] Phase 4 — Verify the revision and recover interrupted runs
 - [ ] Phase 5 — Measure the local ImmortalDoc pilot
@@ -66,13 +66,15 @@ ImmortalDoc is the pilot. The runner owns worktrees, agent dispatch, retries, ev
   - **Commands and observed result** — Ran `build --run <id>` and `status` on the live QA-prepared to-do run `4c80f47892c1150816395675ccc6b29f7313905beaccc2652c9cec371bcfa8a5`. The builder changed `todo.mjs` and reran the QA command with exit `0`; both checks passed and the QA tests were preserved. Manually added two tasks, completed task `1`, and saw only that task checked in a fresh `list` process. `complete 999` named the missing ID, exited `1`, and preserved the data bytes. Repeating `build` returned the saved result.
   - **Decision route** — Ran `qa` and `build` on a separate fixture with a pending choice between the existing JSON file and a paid hosted store. The builder saved a specific storage question under `build-blocked` and left the app file intact. All 26 tests passed with `npm.cmd test`, including the successful handoff, decision, changed tests, and bounded retry routes.
   - **Follow-up** — Bite 2.3 publishes the worktree diff as a draft PR. Phase 3 supplies independent QA and review.
-- [ ] **2.3 · Publish the draft.** Commit the result, push the run branch and open a draft PR linking the plan, bite and evidence. Verify a retry after remote PR creation recovers the same PR even if its number was never saved locally.
-  - **Revision / PR** — `Publish and reconcile draft pull requests` on local `main`.
+- [x] **2.3 · Publish the draft.** Commit the result, push the run branch and open a draft PR linking the plan, bite and evidence. Verify a retry after remote PR creation recovers the same PR even if its number was never saved locally.
+  - **Revision / PR** — `ed77d84`. The live draft URL and head revision are saved in the private fixture's local run record.
   - **Commands and fixtures** — Ran `publish --run <id> --base main` on the real Codex-built to-do run using a disposable bare Git remote and the GitHub CLI fixture. Ran `status`, inspected the PR body and remote refs, and repeated `publish` after interrupting the process between simulated draft creation and saving the PR number.
   - **Observed result** — The signed-out GitHub CLI blocked before committing or pushing the run. The local end-to-end fixture pushed commit `0eae80340ed19317e3f16156abc4f9ae0a01080b` with only `todo.mjs` and the acceptance test. The draft linked the approved bite and test evidence. The interrupted run recovered simulated draft `#1` and reused the same single commit and remote branch. The base branch and developer checkout retained their starting state. All 28 tests passed with `npm.cmd test`.
-  - **Blocker and next action** — The local fixture passed. A live GitHub draft still needs GitHub CLI authentication and a disposable GitHub repository with the fixture base pushed. Leave the bite and Phase 2 exit check open until that check passes.
+  - **Live GitHub verification** — Created a private to-do fixture repository, seeded `main` at the approved commit, and ran `publish --run <id> --base main` against the built run with an intentional exit after draft creation. `status` showed `publishing` with an empty PR field while `gh pr list` showed draft `#1`. Repeated `publish` to recover the same draft and head, then repeated it again to confirm the saved result was reused. Checked `gh pr view`, `git ls-remote`, and `git rev-list`. The draft linked the plan item and acceptance evidence and contained only the app change and its acceptance test. The remote had one run branch with one commit above `main`, and the developer checkout was clean.
 
 **Exit check:** From the local CLI, take an approved bite through to a traceable draft PR. Repeat the command and inspect the same branch and PR.
+
+**Result:** Passed with a live private GitHub draft. The repeated publish recovered the original branch, commit, and PR without creating another draft.
 
 ## Phase 3 — Collect QA evidence and independent review
 
