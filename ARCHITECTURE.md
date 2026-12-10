@@ -13,3 +13,13 @@ Resolve the base revision to a full commit ID, read the plan at that commit, and
 ### Keep target repository details in the request
 
 Bite 1.1 supports plans with Markdown phase headings and checklist items identified by an exact bite ID. It requires exactly one matching item within the selected phase. The operator supplies both repository-relative paths so the same CLI can validate the local fixture and other repositories that use this plan format.
+
+## Bite 1.2 — Persist the run record
+
+### Derive the run ID from the approved bite identity
+
+The ID is a SHA-256 digest of the resolved checkout path, base commit, plan path, phase, and bite. The record retains the entire validated approval. Repeating a start for the same identity reuses its record, and conflicting behavior, acceptance cases, or skill return an error. The checkout path is part of the identity because v1 prepares work in a specific local repository.
+
+### Publish complete JSON records on the local filesystem
+
+Store one versioned JSON record per run in the runner state directory. Write and flush a temporary file beside the final record, then publish it with a hard link that preserves any existing record. Readers open the final filename, so a process interrupted before publication leaves existing records readable and the interrupted start can be retried. This assumes a local filesystem with hard-link support.
