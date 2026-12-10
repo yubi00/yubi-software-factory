@@ -6,6 +6,6 @@
     "node": ">=22"
   },
   "scripts": {
-    "test": "node --test test/validate.test.js"
+    "test": "node --test"
   }
 }

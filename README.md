@@ -20,3 +20,15 @@ node src/cli.js validate --repo "$fixture" --base main --plan DEV_PLAN.md --phas
 ```
 
 Run the CLI tests with `npm test`.
+
+## Save an approved run
+
+Use `start` with the same approval options to save a run record. Use the returned `runId` with `status` to read the saved record in a new process.
+
+```powershell
+$state = Join-Path ([IO.Path]::GetTempPath()) ("factory-state-" + [guid]::NewGuid())
+$run = node src/cli.js start --state-dir "$state" --repo "$fixture" --base main --plan DEV_PLAN.md --phase 1 --bite 1.1 --expected-behavior 'Print a greeting for the supplied name.' --acceptance-case 'Ada receives Hello, Ada!' --skill skills/feature/SKILL.md | ConvertFrom-Json
+node src/cli.js status --state-dir "$state" --run $run.runId
+```
+
+Both commands default to `.yubi-software-factory` in your home directory. Use a local state directory that supports hard links and keep it outside the target checkout. Repeating the same approval for the same checkout and base commit returns the original record. A change to the saved approval details reports a conflict.

@@ -1,7 +1,10 @@
+import { homedir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
+import { createRun, readRun } from './run-store.js';
 import { validateRequest } from './validate.js';
 
-const options = {
+const approvalOptions = {
   repo: { type: 'string' },
   base: { type: 'string' },
   plan: { type: 'string' },
@@ -12,18 +15,47 @@ const options = {
   skill: { type: 'string' },
 };
 
+const requiredApproval = Object.keys(approvalOptions);
+const stateOption = { type: 'string' };
+const commands = {
+  validate: {
+    options: approvalOptions,
+    required: requiredApproval,
+    run: validateRequest,
+  },
+  start: {
+    options: { ...approvalOptions, 'state-dir': stateOption },
+    required: requiredApproval,
+    run: (values) => createRun(stateDir(values), validateRequest(values)),
+  },
+  status: {
+    options: { run: { type: 'string' }, 'state-dir': stateOption },
+    required: ['run'],
+    run: (values) => readRun(stateDir(values), values.run),
+  },
+};
+
 const usage = `Usage: node src/cli.js validate --repo <checkout> --base <revision>
   --plan <repo-relative path> --phase <id> --bite <id>
   --expected-behavior <text> --acceptance-case <text> [--acceptance-case <text> ...]
-  --skill <repo-relative path>`;
+  --skill <repo-relative path>
+  node src/cli.js start <same approval options> [--state-dir <directory>]
+  node src/cli.js status --run <run-id> [--state-dir <directory>]`;
+
+function stateDir(values) {
+  const path = values['state-dir'] ?? join(homedir(), '.yubi-software-factory');
+  if (!path.trim()) throw new Error('--state-dir must be a nonblank path.');
+  return resolve(path);
+}
 
 const [command, ...args] = process.argv.slice(2);
 
 try {
-  if (command === '--help' || (command === 'validate' && args.length === 1 && args[0] === '--help')) {
+  if (command === '--help' || (Object.hasOwn(commands, command) && args.length === 1 && args[0] === '--help')) {
     console.log(usage);
   } else {
-    if (command !== 'validate') throw new Error(`Expected the validate command.\n${usage}`);
+    if (!Object.hasOwn(commands, command)) throw new Error(`Expected a factory command.\n${usage}`);
+    const { options, required, run } = commands[command];
 
     const { values, tokens } = parseArgs({ args, options, tokens: true });
     const seen = new Set();
@@ -33,7 +65,7 @@ try {
       seen.add(name);
     }
 
-    const missing = Object.keys(options).filter((name) => {
+    const missing = required.filter((name) => {
       const value = values[name];
       return Array.isArray(value) ? value.some((item) => !item.trim()) : !value?.trim();
     });
@@ -41,7 +73,7 @@ try {
       throw new Error(`Missing or blank required input: ${missing.map((name) => `--${name}`).join(', ')}.`);
     }
 
-    const result = validateRequest(values);
+    const result = run(values);
     console.log(JSON.stringify(result, null, 2));
   }
 } catch (error) {
