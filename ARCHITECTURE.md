@@ -42,6 +42,12 @@ Four workflow names resolve to `skills/<name>/SKILL.md` in the target repository
 
 The optional starter at `templates/project` gives target repositories a language-neutral starting point. Each project commits its own setup and verification commands with its instructions and approved plan. The starter plan uses a fenced example so the factory can resolve an item only after an approved checklist entry is added.
 
+## Bite 2.1.1 — Prepare acceptance tests before Build
+
+The `qa` command dispatches the installed Codex CLI using the operator's existing authentication. A fresh workspace-write session gets the run's committed instructions, selected skill, and approved cases. The CLI integration uses one bounded attempt per invocation and keeps test commands in the target project's instructions. Windows uses the unelevated Codex sandbox.
+
+Pre-build QA starts with a clean checkout at the approved base and adds acceptance test files. Before advancing the run, verify the worktree still has the approved branch and commit, the changed files match the new test files in the QA report, and Codex recorded the failing command. Save the provider report and command output with the run so the builder can reproduce the baseline. After implementation, QA reruns the same checks against the resulting code.
+
 ## Run-state snapshots
 
 Concurrent starts on Windows exposed a sharing error when replacing the existing run JSON. Publish each complete update at a new numbered filename with the same atomic hard-link protocol as initial creation. Readers use the latest published version. The original run file remains a readable starting point for runs created before this change. Each update costs one small JSON file and concurrent writers for the same version get a conflict.

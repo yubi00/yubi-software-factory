@@ -41,6 +41,16 @@ node src/cli.js instructions --state-dir "$state" --run $run.runId
 
 The command prints `AGENTS.md` and the selected skill with their repository-relative paths, worktree, and source commit. Both files are read from the approved commit through the run worktree. Use `--skill feature`, `--skill debug`, `--skill optimize`, or `--skill refactor` to select `skills/<name>/SKILL.md`. Pass a repository-relative skill path for a different layout.
 
+## Prepare acceptance tests
+
+With the Codex CLI installed and signed in, run pre-build QA against the prepared checkout. Use a fresh worktree for this check.
+
+```powershell
+node src/cli.js qa --state-dir "$state" --run $run.runId
+```
+
+QA reads the approved cases, creates test files in the worktree, and runs the tests against the starting code. Look for `acceptance-tests-prepared` and the recorded test command, exit code, and output. The expected failure is the baseline for the builder. Repeat `qa` to retrieve the saved result.
+
 ## Prepare your own project
 
 Use the [generic project starter](templates/project) for a checkout you want to run through the factory. Adapt `AGENTS.md` with the project's setup and verification commands, add an approved item to `DEV_PLAN.md`, and copy the workflow skills you plan to use. Commit those files before selecting the base revision for a run.

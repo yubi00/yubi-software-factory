@@ -22,10 +22,10 @@ Start each review in a fresh session with the bite, diff, QA evidence, and repos
 ## Execution architecture
 The same Node.js runner can start on a laptop and later run on an Ubuntu VPS.
 
-Build → QA → independent review → GitHub Actions verification → human merge.
+Prepare acceptance tests → Build → QA → independent review → GitHub Actions verification → human merge.
 
 ### Build and QA
-The runner creates an isolated Git worktree, hands the selected skill and plan to the agent, and opens a draft PR after the first implementation. QA runs the agreed scenarios. For engine changes, run npm run check. Exercise the freshly built packaged imd for CLI-visible changes using isolated fixtures. Record commands, exit status, expected versus actual behavior, and relevant persisted effects.
+The runner creates an isolated Git worktree. Pre-build QA turns approved feature cases into runnable checks and records the expected failures against the starting code. The builder uses those checks, the plan, and the selected skill to implement the change. The runner opens a draft PR after the first implementation, and QA reruns the checks. For engine changes, run npm run check. Exercise the freshly built packaged imd for CLI-visible changes using isolated fixtures. Record commands, exit status, expected versus actual behavior, and relevant persisted effects.
 
 ### Review and verification
 The reviewer sends implementation findings to Build and missing cases to QA. Record the reviewed commit. A code change invalidates QA and review evidence for the prior revision. Before marking the PR ready, require successful CI and matching QA and review revisions. The engineer makes the merge decision.
@@ -63,7 +63,7 @@ The draft PR records each stage. The engineer retains the merge decision.
 
 ```mermaid
 flowchart TD
- A[Approved plan bite] --> B[Build in worktree] --> Q[QA scenarios] --> R[Fresh review] --> V[CI and revision check] --> H[Human merge]
+ A[Approved plan bite] --> T[Prepare acceptance tests in worktree] --> B[Build] --> Q[Rerun QA scenarios] --> R[Fresh review] --> V[CI and revision check] --> H[Human merge]
  Q -->|Failure| B
  R -->|Code finding| B
  R -->|Coverage gap| Q

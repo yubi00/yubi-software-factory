@@ -2,6 +2,7 @@ import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { resolveInstructions } from './instructions.js';
+import { prepareAcceptanceTests } from './qa.js';
 import { readRun } from './run-store.js';
 import { validateRequest } from './validate.js';
 import { startRun } from './worktree.js';
@@ -55,6 +56,11 @@ const commands = {
     required: () => ['run'],
     run: (values) => resolveInstructions(stateDir(values), values.run),
   },
+  qa: {
+    options: runOptions,
+    required: () => ['run'],
+    run: (values) => prepareAcceptanceTests(stateDir(values), values.run),
+  },
 };
 
 const usage = `Usage: node src/cli.js validate --repo <checkout> --base <revision>
@@ -64,7 +70,8 @@ const usage = `Usage: node src/cli.js validate --repo <checkout> --base <revisio
   node src/cli.js validate --repo <checkout> --base <revision> --spec <repo-relative JSON path> --skill <skill>
   node src/cli.js start <same approval options> [--state-dir <directory>]
   node src/cli.js status --run <run-id> [--state-dir <directory>]
-  node src/cli.js instructions --run <run-id> [--state-dir <directory>]`;
+  node src/cli.js instructions --run <run-id> [--state-dir <directory>]
+  node src/cli.js qa --run <run-id> [--state-dir <directory>]`;
 
 function stateDir(values) {
   const path = values['state-dir'] ?? join(homedir(), '.yubi-software-factory');

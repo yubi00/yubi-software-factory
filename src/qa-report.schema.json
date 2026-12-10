@@ -1,0 +1,11 @@
+{
+  "type": "object",
+  "properties": {
+    "outcome": { "type": "string", "enum": ["expected-failure", "blocked"] },
+    "testFiles": { "type": "array", "items": { "type": "string" } },
+    "command": { "type": "string" },
+    "summary": { "type": "string" }
+  },
+  "required": ["outcome", "testFiles", "command", "summary"],
+  "additionalProperties": false
+}
