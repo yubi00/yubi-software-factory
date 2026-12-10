@@ -8,9 +8,14 @@ matching workflow in this repository:
 - Behavior-preserving restructuring → skills/refactor/SKILL.md
 - Measured performance or cost improvement → skills/optimize/SKILL.md
 
-Verify the bite through the factory's own entry point where applicable.
-Record the commands and observed results in `Software-Factory-DEV_PLAN.md`
-before marking the bite complete.
+Manually exercise a representative scenario through the affected entry point
+as part of end-to-end verification. Run the CLI, start the server, or use the
+actual interface as appropriate, and inspect the output and side effects.
+Run applicable automated checks as well. Record the commands and observed
+results in `Software-Factory-DEV_PLAN.md` before marking the bite complete.
+
+For development of the factory itself, commit each verified bite and push it
+directly to `main` with its verification evidence and documentation.
 
 For each bite that makes or changes an architectural decision, update
 `ARCHITECTURE.md` in the same change. Record the bite, the decision, why
