@@ -1,7 +1,7 @@
-import { createHash, randomUUID } from 'node:crypto';
-import { linkSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { createHash } from 'node:crypto';
+import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
+import { readState, writeState } from './state-files.js';
 
 const schemaVersion = 1;
 
@@ -10,21 +10,14 @@ function recordPath(stateDir, runId) {
   return join(stateDir, 'runs', `${runId}.json`);
 }
 
-export function readRun(stateDir, runId) {
+function findRun(stateDir, runId) {
   const path = recordPath(stateDir, runId);
-  let contents;
-  try {
-    contents = readFileSync(path, 'utf8');
-  } catch (error) {
-    if (error.code === 'ENOENT') throw new Error(`Run ${runId} was not found in "${stateDir}".`);
-    throw error;
-  }
-
   let record;
   try {
-    record = JSON.parse(contents);
+    record = readState(path);
   } catch (error) {
-    throw new Error(`Could not parse the run record at "${path}".`, { cause: error });
+    if (error.code === 'ENOENT') return undefined;
+    throw error;
   }
   if (record?.schemaVersion !== schemaVersion || record.runId !== runId) {
     throw new Error(`Unrecognized run record at "${path}".`);
@@ -32,10 +25,33 @@ export function readRun(stateDir, runId) {
   return record;
 }
 
-export function createRun(stateDir, approval) {
+export function readRun(stateDir, runId) {
+  const record = findRun(stateDir, runId);
+  if (!record) throw new Error(`Run ${runId} was not found in "${stateDir}".`);
+  return record;
+}
+
+function checkApproval(record, approval) {
+  if (!isDeepStrictEqual(record.approval, approval)) {
+    throw new Error(`Run ${record.runId} already exists with different approval details.`);
+  }
+  return record;
+}
+
+export function reserveRun(stateDir, approval) {
   const { repo, baseRevision, planPath, phase, bite } = approval;
   const identity = JSON.stringify([repo, baseRevision, planPath, phase, bite]);
   const runId = createHash('sha256').update(identity).digest('hex');
+  const existing = findRun(stateDir, runId);
+  if (existing) checkApproval(existing, approval);
+
+  const activePath = join(stateDir, 'active.json');
+  if (!writeState(activePath, { runId })) {
+    const active = readState(activePath);
+    if (active.runId !== runId) throw new Error(`Factory is busy with active run ${active.runId}.`);
+  }
+
+  if (existing) return existing;
   const path = recordPath(stateDir, runId);
   const timestamp = new Date().toISOString();
   const record = {
@@ -53,21 +69,12 @@ export function createRun(stateDir, approval) {
     updatedAt: timestamp,
   };
 
-  mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
-  const pending = `${path}.${randomUUID()}.tmp`;
-  try {
-    writeFileSync(pending, `${JSON.stringify(record, null, 2)}\n`, { flag: 'wx', mode: 0o600, flush: true });
-    // Publish a complete file without replacing an existing run, including after a concurrent start.
-    linkSync(pending, path);
-    return record;
-  } catch (error) {
-    if (error.code !== 'EEXIST') throw error;
-    const existing = readRun(stateDir, runId);
-    if (!isDeepStrictEqual(existing.approval, approval)) {
-      throw new Error(`Run ${runId} already exists with different approval details.`);
-    }
-    return existing;
-  } finally {
-    rmSync(pending, { force: true });
-  }
+  if (writeState(path, record)) return record;
+  return checkApproval(readRun(stateDir, runId), approval);
+}
+
+export function saveRun(stateDir, record) {
+  const updated = { ...record, updatedAt: new Date().toISOString() };
+  writeState(recordPath(stateDir, record.runId), updated, { replace: true });
+  return updated;
 }

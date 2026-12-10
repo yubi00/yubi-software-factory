@@ -1,8 +1,9 @@
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { createRun, readRun } from './run-store.js';
+import { readRun } from './run-store.js';
 import { validateRequest } from './validate.js';
+import { startRun } from './worktree.js';
 
 const approvalOptions = {
   repo: { type: 'string' },
@@ -26,7 +27,7 @@ const commands = {
   start: {
     options: { ...approvalOptions, 'state-dir': stateOption },
     required: requiredApproval,
-    run: (values) => createRun(stateDir(values), validateRequest(values)),
+    run: (values) => startRun(stateDir(values), validateRequest(values)),
   },
   status: {
     options: { run: { type: 'string' }, 'state-dir': stateOption },
@@ -73,7 +74,7 @@ try {
       throw new Error(`Missing or blank required input: ${missing.map((name) => `--${name}`).join(', ')}.`);
     }
 
-    const result = run(values);
+    const result = await run(values);
     console.log(JSON.stringify(result, null, 2));
   }
 } catch (error) {

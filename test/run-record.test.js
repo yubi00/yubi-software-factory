@@ -1,18 +1,21 @@
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { execFile, execFileSync, spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const repo = execFileSync(process.execPath, ['fixtures/create-repo.js'], { cwd: root, encoding: 'utf8' }).trim();
 const stateRoot = mkdtempSync(join(tmpdir(), 'factory-state-test-'));
-after(() => {
-  rmSync(repo, { recursive: true, force: true });
-  rmSync(stateRoot, { recursive: true, force: true });
-});
+after(() => rmSync(stateRoot, { recursive: true, force: true }));
+
+function fixture(context) {
+  const repo = execFileSync(process.execPath, ['fixtures/create-repo.js'], { cwd: root, encoding: 'utf8' }).trim();
+  context.after(() => rmSync(repo, { recursive: true, force: true }));
+  return repo;
+}
 
 function cli(args, nodeArgs = []) {
   const result = spawnSync(process.execPath, [...nodeArgs, 'src/cli.js', ...args], { cwd: root, encoding: 'utf8' });
@@ -20,7 +23,7 @@ function cli(args, nodeArgs = []) {
   return result;
 }
 
-function startArgs(stateDir, { bite = '1.1', behavior = 'Print a greeting.' } = {}) {
+function startArgs(stateDir, repo, { bite = '1.1', behavior = 'Print a greeting.' } = {}) {
   return ['start', '--state-dir', stateDir, '--repo', repo, '--base', 'main', '--plan', 'DEV_PLAN.md',
     '--phase', '1', '--bite', bite, '--expected-behavior', behavior, '--acceptance-case', 'Handle a supplied name.',
     '--skill', 'skills/feature/SKILL.md'];
@@ -31,18 +34,19 @@ function json(result) {
   return JSON.parse(result.stdout);
 }
 
-test('a fresh CLI process reads the complete record and an identical start reuses it', () => {
+test('a fresh CLI process reads the complete record and an identical start reuses it', (context) => {
+  const repo = fixture(context);
   const stateDir = join(stateRoot, 'restart');
-  const start = startArgs(stateDir);
+  const start = startArgs(stateDir, repo);
   const record = json(cli(start));
   assert.match(record.runId, /^[a-f0-9]{64}$/);
   assert.equal(record.schemaVersion, 1);
   assert.equal(record.approval.bite, '1.1');
   assert.match(record.approval.baseRevision, /^[a-f0-9]{40,64}$/);
-  assert.equal(record.stage, 'validated');
-  assert.equal(record.branch, null);
-  assert.equal(record.worktree, null);
-  assert.deepEqual(record.attempts, []);
+  assert.equal(record.stage, 'prepared');
+  assert.equal(record.branch, `factory/${record.runId}`);
+  assert.equal(record.worktree, join(stateDir, 'worktrees', record.runId));
+  assert.deepEqual(record.attempts, [{ stage: 'prepare', number: 1, status: 'passed' }]);
   assert.deepEqual(record.evidence, []);
   assert.equal(record.pullRequest, null);
   assert.equal(record.blockedReason, null);
@@ -52,37 +56,48 @@ test('a fresh CLI process reads the complete record and an identical start reuse
   assert.deepEqual(json(cli(start)), record);
   assert.deepEqual(readdirSync(join(stateDir, 'runs')), [`${record.runId}.json`]);
 
-  const changed = cli(startArgs(stateDir, { behavior: 'Print a different greeting.' }));
+  const changed = cli(startArgs(stateDir, repo, { behavior: 'Print a different greeting.' }));
   assert.equal(changed.status, 1);
   assert.match(changed.stderr, /already exists with different approval details/);
   assert.deepEqual(json(cli(status)), record);
 });
 
-test('a process interrupted before publication leaves existing records readable and can retry', () => {
+test('an interruption after Git creates the worktree leaves a readable record and resumes the same worktree', (context) => {
+  const repo = fixture(context);
   const stateDir = join(stateRoot, 'interruption');
-  const existing = json(cli(startArgs(stateDir)));
-  const pendingApproval = startArgs(stateDir, { bite: '1.10', behavior: 'Print a farewell.' });
-  const stopBeforeLink = encodeURIComponent(`
+  const start = startArgs(stateDir, repo);
+  const stopBeforeReplace = encodeURIComponent(`
     import fs from 'node:fs';
     import { syncBuiltinESMExports } from 'node:module';
-    fs.linkSync = () => process.exit(73);
+    const rename = fs.renameSync;
+    fs.renameSync = (source, destination) => {
+      if (JSON.parse(fs.readFileSync(source, 'utf8')).stage === 'prepared') process.exit(73);
+      rename(source, destination);
+    };
     syncBuiltinESMExports();
   `);
-  assert.equal(cli(pendingApproval, ['--import', `data:text/javascript,${stopBeforeLink}`]).status, 73);
+  assert.equal(cli(start, ['--import', `data:text/javascript,${stopBeforeReplace}`]).status, 73);
 
   const runs = join(stateDir, 'runs');
   const pendingFiles = readdirSync(runs).filter((name) => name.endsWith('.tmp'));
   assert.equal(pendingFiles.length, 1);
   const pending = JSON.parse(readFileSync(join(runs, pendingFiles[0]), 'utf8'));
-  assert.equal(pending.approval.bite, '1.10');
-  assert.equal(existsSync(join(runs, `${pending.runId}.json`)), false);
-  assert.deepEqual(json(cli(['status', '--state-dir', stateDir, '--run', existing.runId])), existing);
-  assert.equal(json(cli(pendingApproval)).runId, pending.runId);
+  assert.equal(pending.stage, 'prepared');
+  const saved = json(cli(['status', '--state-dir', stateDir, '--run', pending.runId]));
+  assert.equal(saved.stage, 'validated');
+  assert.equal(saved.attempts[0].status, 'running');
+  const resumed = json(cli(start));
+  assert.equal(resumed.runId, pending.runId);
+  assert.equal(resumed.worktree, pending.worktree);
+  assert.equal(resumed.branch, pending.branch);
+  assert.equal(resumed.stage, 'prepared');
+  assert.deepEqual(resumed.attempts.map(({ status }) => status), ['interrupted', 'passed']);
 });
 
-test('invalid approvals and unknown status lookups leave the state directory untouched', () => {
+test('invalid approvals and unknown status lookups leave the state directory untouched', (context) => {
+  const repo = fixture(context);
   const stateDir = join(stateRoot, 'invalid');
-  const invalid = cli(startArgs(stateDir, { bite: '99' }));
+  const invalid = cli(startArgs(stateDir, repo, { bite: '99' }));
   assert.equal(invalid.status, 1);
   assert.match(invalid.stderr, /Bite "99" was not found/);
 
@@ -90,4 +105,32 @@ test('invalid approvals and unknown status lookups leave the state directory unt
   assert.equal(missing.status, 1);
   assert.match(missing.stderr, /was not found/);
   assert.equal(existsSync(stateDir), false);
+});
+
+test('simultaneous starts converge on one branch and worktree and a second bite reports busy', async (context) => {
+  const repo = fixture(context);
+  const stateDir = join(stateRoot, 'concurrent starts');
+  const localPlan = join(repo, 'DEV_PLAN.md');
+  writeFileSync(localPlan, '# Local edits\n');
+  const git = (checkout, ...args) => execFileSync('git', ['--no-optional-locks', '-C', checkout, ...args], { encoding: 'utf8' });
+  const before = git(repo, 'status', '--porcelain=v1', '--branch');
+
+  const start = ['src/cli.js', ...startArgs(stateDir, repo)];
+  const runCLI = promisify(execFile);
+  const [first, second] = await Promise.all([
+    runCLI(process.execPath, start, { cwd: root }),
+    runCLI(process.execPath, start, { cwd: root }),
+  ]);
+  const record = JSON.parse(first.stdout);
+  assert.deepEqual(JSON.parse(second.stdout), record);
+  assert.equal(git(record.worktree, 'rev-parse', 'HEAD').trim(), record.approval.baseRevision);
+  assert.equal(git(repo, 'branch', '--list', 'factory/*', '--format=%(refname:short)').trim(), record.branch);
+  assert.equal(git(repo, 'worktree', 'list', '--porcelain').match(/^worktree /gm).length, 2);
+
+  const other = cli(startArgs(stateDir, repo, { bite: '1.10' }));
+  assert.equal(other.status, 1);
+  assert.match(other.stderr, new RegExp(`busy with active run ${record.runId}`));
+  assert.deepEqual(readdirSync(join(stateDir, 'runs')), [`${record.runId}.json`]);
+  assert.equal(git(repo, 'status', '--porcelain=v1', '--branch'), before);
+  assert.equal(readFileSync(localPlan, 'utf8'), '# Local edits\n');
 });
