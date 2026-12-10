@@ -103,6 +103,8 @@ ImmortalDoc is the pilot. The runner owns worktrees, agent dispatch, retries, ev
 
 Start after the v1 pilot provides real run histories. Select the storage and workflow technology when the required failure and concurrency cases are understood.
 
+**Intake ideas to evaluate** — Let the runner suggest a primary skill from the target repository's committed skills. Show the choice in manual previews, allow an override, and record the chosen skill and rationale with the run. Ask for clarification when the routing is ambiguous. Consider a `--spec` shortcut that reads one committed JSON file per bite for expected behavior and acceptance cases. Keep skill selection in the run approval.
+
 - [ ] Phase 7 — Durable execution and audit history
 - [ ] Phase 8 — Parallel bites and policy-controlled merges
 
