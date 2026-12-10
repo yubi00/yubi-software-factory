@@ -17,6 +17,11 @@ function fixture(context, name = 'approved-bite') {
   return repo;
 }
 
+function commitFixture(repo, message) {
+  execFileSync('git', ['-C', repo, '-c', 'user.name=Fixture Test', '-c', 'user.email=fixture@example.invalid',
+    '-c', 'core.hooksPath=/dev/null', 'commit', '--quiet', '--no-gpg-sign', '-m', message]);
+}
+
 function cli(args, nodeArgs = []) {
   const result = spawnSync(process.execPath, [...nodeArgs, 'src/cli.js', ...args], { cwd: root, encoding: 'utf8' });
   if (result.error) throw result.error;
@@ -180,8 +185,7 @@ test('a missing named skill reports its resolved path before reserving a run', (
   const stateDir = join(stateRoot, 'missing-skill');
   const path = 'skills/debug/SKILL.md';
   execFileSync('git', ['-C', repo, 'rm', '--', path]);
-  execFileSync('git', ['-C', repo, '-c', 'user.name=Fixture Test', '-c', 'user.email=fixture@example.invalid',
-    '-c', 'core.hooksPath=/dev/null', 'commit', '--quiet', '--no-gpg-sign', '-m', 'Remove the debug skill']);
+  commitFixture(repo, 'Remove the debug skill');
 
   const result = cli(startArgs(stateDir, repo, { skill: 'debug' }));
   assert.equal(result.status, 1);
@@ -210,4 +214,31 @@ test('the to-do fixture persists tasks and prepares the incomplete feature as a 
   assert.equal(instructions.sourceRevision, run.approval.baseRevision);
   assert.match(instructions.instructions.contents, /Working on the to-do fixture/);
   assert.match(instructions.skill.contents, /Add a to-do feature/);
+});
+
+test('the generic project starter waits for a committed plan item', (context) => {
+  const repo = fixture(context, 'template');
+  const stateDir = join(stateRoot, 'generic-project');
+  const start = startArgs(stateDir, repo, {
+    behavior: 'Add usage documentation.',
+    acceptanceCase: 'A README explains how to run the project.',
+    skill: 'feature',
+  });
+  assert.deepEqual(readdirSync(join(repo, 'skills')).sort(), ['debug', 'feature', 'optimize', 'refactor']);
+
+  const example = cli(start);
+  assert.equal(example.status, 1);
+  assert.match(example.stderr, /Bite "1\.1" was not found under phase "1"/);
+  assert.equal(existsSync(stateDir), false);
+
+  writeFileSync(join(repo, 'DEV_PLAN.md'), '\n- [ ] **1.1 · Document usage.** Add a README that explains how to run the project.\n', { flag: 'a' });
+  execFileSync('git', ['-C', repo, '-c', 'core.autocrlf=false', 'add', '--', 'DEV_PLAN.md']);
+  commitFixture(repo, 'Add an approved plan item');
+
+  const run = json(cli(start));
+  assert.equal(run.stage, 'prepared');
+  assert.match(run.approval.planItem.text, /Document usage/);
+  const instructions = json(cli(['instructions', '--state-dir', stateDir, '--run', run.runId]));
+  assert.match(instructions.instructions.contents, /# Working on this project/);
+  assert.match(instructions.skill.contents, /Add an approved feature/);
 });

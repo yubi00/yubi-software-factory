@@ -36,6 +36,8 @@ The runner checks the checkout and branch recorded for the run, then reads `AGEN
 
 Four workflow names resolve to `skills/<name>/SKILL.md` in the target repository. A repository-relative path can select a skill in a different layout. The resolved path is saved in the approval so the same file is used when the run resumes.
 
+The optional starter at `templates/project` gives target repositories a language-neutral starting point. Each project commits its own setup and verification commands with its instructions and approved plan. The starter plan uses a fenced example so the factory can resolve an item only after an approved checklist entry is added.
+
 ## Run-state snapshots
 
 Concurrent starts on Windows exposed a sharing error when replacing the existing run JSON. Publish each complete update at a new numbered filename with the same atomic hard-link protocol as initial creation. Readers use the latest published version. The original run file remains a readable starting point for runs created before this change. Each update costs one small JSON file and concurrent writers for the same version get a conflict.

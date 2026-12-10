@@ -41,6 +41,12 @@ node src/cli.js instructions --state-dir "$state" --run $run.runId
 
 The command prints `AGENTS.md` and the selected skill with their repository-relative paths, worktree, and source commit. Both files are read from the approved commit through the run worktree. Use `--skill feature`, `--skill debug`, `--skill optimize`, or `--skill refactor` to select `skills/<name>/SKILL.md`. Pass a repository-relative skill path for a different layout.
 
+## Prepare your own project
+
+Use the [generic project starter](templates/project) for a checkout you want to run through the factory. Adapt `AGENTS.md` with the project's setup and verification commands, add an approved item to `DEV_PLAN.md`, and copy the workflow skills you plan to use. Commit those files before selecting the base revision for a run.
+
+To try the starter in a disposable local Git repository, run `node fixtures/create-repo.js template`. Add and commit an approved plan item before running `validate` or `start`.
+
 ## Try the to-do fixture
 
 Create a fresh local repository with a working to-do CLI. Each command uses the same temporary data file, so `list` shows the task added by the previous process.
