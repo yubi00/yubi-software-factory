@@ -23,7 +23,11 @@ ImmortalDoc is the pilot. The runner owns worktrees, agent dispatch, retries, ev
 
 ## Phase 1 — Define the run contract and prepare the checkout
 
-- [ ] **1.1 · Validate one approved bite.** Accept the repo, base revision, plan path, phase and bite, expected behavior, acceptance cases and explicit skill. Verify a valid request resolves the intended plan item and an incomplete request reports the missing input before changing the checkout.
+- [x] **1.1 · Validate one approved bite.** Accept the repo, base revision, plan path, phase and bite, expected behavior, acceptance cases and explicit skill. Verify a valid request resolves the intended plan item and an incomplete request reports the missing input before changing the checkout.
+  - **Revision / PR** — `bite/1.1-validate-approved-bite` (`Implement Bite 1.1 approved bite validation`). The local fixture resolved `main` to `3e18f7ff646bb793737291b4b52ef4925e0d3220`.
+  - **Commands and fixtures** — Ran `node fixtures/create-repo.js` and the `node src/cli.js validate` commands in [README.md](README.md). Also validated `--phase 2 --bite 1.1` with one acceptance case. Compared `git show-ref`, `git worktree list --porcelain`, and `git status --porcelain=v1` before and after. Ran `npm.cmd test` on Windows with Node 24.15.0 and Git 2.50.1.
+  - **Observed result** — The valid command exited `0` and printed the full approval for phase `1`, bite `1.1`, at `DEV_PLAN.md` line 5. The incomplete command exited `1` and named `--acceptance-case`. The phase `2` command exited `1` and reported that bite `1.1` was absent from that phase. Git state matched before and after. All five CLI tests passed, including byte comparisons of the index and fixture files and validation against a dirty checkout.
+  - **Gaps or follow-up** — Run persistence begins in Bite 1.2. The standalone demo needed sandbox approval to launch Git from Node on this Windows host.
 - [ ] **1.2 · Define the run record.** Assign a stable run ID and persist the bite identity, base, branch, worktree, stage, attempts, evidence, PR reference and blocked reason as each becomes available. Verify status survives a CLI restart and interrupted persistence leaves a readable record.
 - [ ] **1.3 · Prepare one worktree.** Reserve the run before creating the branch and worktree. Verify two attempts to start the same approved bite converge on the original run, a second active bite waits or reports busy, and the developer's checkout stays usable.
 
