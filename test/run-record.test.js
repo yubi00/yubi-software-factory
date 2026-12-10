@@ -23,10 +23,10 @@ function cli(args, nodeArgs = []) {
   return result;
 }
 
-function startArgs(stateDir, repo, { bite = '1.1', behavior = 'Print a greeting.' } = {}) {
+function startArgs(stateDir, repo, { bite = '1.1', behavior = 'Print a greeting.', skill = 'skills/feature/SKILL.md' } = {}) {
   return ['start', '--state-dir', stateDir, '--repo', repo, '--base', 'main', '--plan', 'DEV_PLAN.md',
     '--phase', '1', '--bite', bite, '--expected-behavior', behavior, '--acceptance-case', 'Handle a supplied name.',
-    '--skill', 'skills/feature/SKILL.md'];
+    '--skill', skill];
 }
 
 function json(result) {
@@ -133,4 +133,38 @@ test('simultaneous starts converge on one branch and worktree and a second bite 
   assert.deepEqual(readdirSync(join(stateDir, 'runs')), [`${record.runId}.json`]);
   assert.equal(git(repo, 'status', '--porcelain=v1', '--branch'), before);
   assert.equal(readFileSync(localPlan, 'utf8'), '# Local edits\n');
+});
+
+for (const skill of ['feature', 'debug', 'optimize', 'refactor']) {
+  test(`loads the committed target instructions and ${skill} skill from the run checkout`, (context) => {
+    const repo = fixture(context);
+    const stateDir = join(stateRoot, `instructions-${skill}`);
+    const path = `skills/${skill}/SKILL.md`;
+    writeFileSync(join(repo, 'AGENTS.md'), '# Uncommitted developer instructions\n');
+    const run = json(cli(startArgs(stateDir, repo, { skill })));
+    writeFileSync(join(run.worktree, path), '# Uncommitted skill in the worktree\n');
+
+    const result = json(cli(['instructions', '--state-dir', stateDir, '--run', run.runId]));
+    assert.equal(result.runId, run.runId);
+    assert.equal(result.worktree, run.worktree);
+    assert.equal(result.sourceRevision, run.approval.baseRevision);
+    assert.equal(result.instructions.path, 'AGENTS.md');
+    assert.match(result.instructions.contents, /^# Working on the greeting fixture/);
+    assert.equal(result.skill.path, path);
+    assert.match(result.skill.contents, new RegExp(`^---\\r?\\nname: ${skill}\\r?\\n`));
+  });
+}
+
+test('a missing named skill reports its resolved path before reserving a run', (context) => {
+  const repo = fixture(context);
+  const stateDir = join(stateRoot, 'missing-skill');
+  const path = 'skills/debug/SKILL.md';
+  execFileSync('git', ['-C', repo, 'rm', '--', path]);
+  execFileSync('git', ['-C', repo, '-c', 'user.name=Fixture Test', '-c', 'user.email=fixture@example.invalid',
+    '-c', 'core.hooksPath=/dev/null', 'commit', '--quiet', '--no-gpg-sign', '-m', 'Remove the debug skill']);
+
+  const result = cli(startArgs(stateDir, repo, { skill: 'debug' }));
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /The skill "skills\/debug\/SKILL\.md" is missing/);
+  assert.equal(existsSync(stateDir), false);
 });

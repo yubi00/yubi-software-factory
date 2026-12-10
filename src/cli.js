@@ -1,6 +1,7 @@
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
+import { resolveInstructions } from './instructions.js';
 import { readRun } from './run-store.js';
 import { validateRequest } from './validate.js';
 import { startRun } from './worktree.js';
@@ -18,6 +19,7 @@ const approvalOptions = {
 
 const requiredApproval = Object.keys(approvalOptions);
 const stateOption = { type: 'string' };
+const runOptions = { run: { type: 'string' }, 'state-dir': stateOption };
 const commands = {
   validate: {
     options: approvalOptions,
@@ -30,18 +32,24 @@ const commands = {
     run: (values) => startRun(stateDir(values), validateRequest(values)),
   },
   status: {
-    options: { run: { type: 'string' }, 'state-dir': stateOption },
+    options: runOptions,
     required: ['run'],
     run: (values) => readRun(stateDir(values), values.run),
+  },
+  instructions: {
+    options: runOptions,
+    required: ['run'],
+    run: (values) => resolveInstructions(stateDir(values), values.run),
   },
 };
 
 const usage = `Usage: node src/cli.js validate --repo <checkout> --base <revision>
   --plan <repo-relative path> --phase <id> --bite <id>
   --expected-behavior <text> --acceptance-case <text> [--acceptance-case <text> ...]
-  --skill <repo-relative path>
+  --skill <feature|debug|optimize|refactor|repo-relative path>
   node src/cli.js start <same approval options> [--state-dir <directory>]
-  node src/cli.js status --run <run-id> [--state-dir <directory>]`;
+  node src/cli.js status --run <run-id> [--state-dir <directory>]
+  node src/cli.js instructions --run <run-id> [--state-dir <directory>]`;
 
 function stateDir(values) {
   const path = values['state-dir'] ?? join(homedir(), '.yubi-software-factory');

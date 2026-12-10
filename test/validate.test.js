@@ -115,7 +115,7 @@ test('reports unresolved repository, revision, plan, phase, and skill inputs', (
     [{ plan: 'unknown.md' }, /The plan "unknown\.md" is missing/],
     [{ plan: '../DEV_PLAN.md' }, /--plan must be a repository-relative file path/],
     [{ phase: '99' }, /Phase "99" was not found/],
-    [{ skill: 'skills/debug/SKILL.md' }, /The skill "skills\/debug\/SKILL\.md" is missing/],
+    [{ skill: 'skills/unknown/SKILL.md' }, /The skill "skills\/unknown\/SKILL\.md" is missing/],
   ];
   for (const [inputs, diagnostic] of cases) {
     const result = validate(inputs);

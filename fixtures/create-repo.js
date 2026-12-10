@@ -13,7 +13,7 @@ function git(...args) {
 }
 
 git('-c', 'init.templateDir=', 'init', '--quiet', '--initial-branch=main');
-git('-c', 'core.autocrlf=false', 'add', '--', 'DEV_PLAN.md', 'skills/feature/SKILL.md');
+git('-c', 'core.autocrlf=false', 'add', '--', 'AGENTS.md', 'DEV_PLAN.md', 'skills');
 git('-c', 'user.name=Factory Fixture', '-c', 'user.email=fixture@example.invalid',
   '-c', 'commit.gpgSign=false', '-c', 'core.hooksPath=.git/no-hooks',
   'commit', '--quiet', '-m', 'Add sample approved bite');
