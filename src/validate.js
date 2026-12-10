@@ -1,17 +1,5 @@
 import { git } from './git.js';
-
-function committedFile(repo, revision, path, label) {
-  const invalidPart = path.split('/').some((part) => !part || part === '.' || part === '..');
-  if (invalidPart || path.includes('\\') || /^[a-z]:/i.test(path)) {
-    throw new Error(`--${label} must be a repository-relative file path using forward slashes.`);
-  }
-
-  const entry = git(repo, ['--literal-pathspecs', 'ls-tree', '--full-tree', '-z', revision, '--', path],
-    `Could not look up the ${label} at ${revision}.`);
-  const file = /^100(?:644|755) blob ([0-9a-f]+)\t/.exec(entry);
-  if (!file) throw new Error(`The ${label} "${path}" is missing or is not a regular file at ${revision}.`);
-  return file[1];
-}
+import { committedFile, readCommittedFile, skillPath } from './repository-files.js';
 
 function findPlanItem(markdown, plan, phase, bite) {
   let fence;
@@ -62,10 +50,10 @@ export function validateRequest(request) {
     `Could not resolve a local Git checkout from "${request.repo}".`).replace(/\r?\n$/, '');
   const baseRevision = git(repo, ['rev-parse', '--verify', '--end-of-options', `${request.base}^{commit}`],
     `Could not resolve base revision "${request.base}" to a commit in "${repo}".`).trim();
-  const planBlob = committedFile(repo, baseRevision, request.plan, 'plan');
-  const markdown = git(repo, ['cat-file', 'blob', planBlob], `Could not read plan "${request.plan}".`);
+  const markdown = readCommittedFile(repo, baseRevision, request.plan, 'plan');
   const planItem = findPlanItem(markdown, request.plan, request.phase, request.bite);
-  committedFile(repo, baseRevision, request.skill, 'skill');
+  const skill = skillPath(request.skill);
+  committedFile(repo, baseRevision, skill, 'skill');
 
   return {
     repo,
@@ -76,6 +64,6 @@ export function validateRequest(request) {
     planItem,
     expectedBehavior: request['expected-behavior'],
     acceptanceCases: request['acceptance-case'],
-    skill: request.skill,
+    skill,
   };
 }

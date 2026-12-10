@@ -29,3 +29,9 @@ Store one versioned JSON record per run in the runner state directory. Write and
 The state directory has one active-run reservation, published before Git changes. The run ID determines the branch and worktree location, and the record stores both before preparation begins. This keeps the developer checkout usable and gives a retry known locations to inspect after an interruption.
 
 Each preparation attempt publishes a single owner on the local host. A concurrent start of the same bite can wait for the saved result. A retry can advance past a process that has exited and adopt a worktree already registered against the approved branch and base. Subsequent record updates use an atomic rename over the previous JSON file. State and preparation ownership belong to a single host.
+
+## Bite 2.1 — Resolve target instructions at the approved commit
+
+The runner checks the checkout and branch recorded for the run, then reads `AGENTS.md` and the selected skill from the approved commit through that checkout. It returns the source revision and both paths with the contents. The approved commit keeps this input reproducible even when the developer or run checkout has local edits.
+
+Four workflow names resolve to `skills/<name>/SKILL.md` in the target repository. A repository-relative path can select a skill in a different layout. The resolved path is saved in the approval so the same file is used when the run resumes.

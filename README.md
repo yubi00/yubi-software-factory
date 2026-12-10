@@ -32,3 +32,11 @@ node src/cli.js status --state-dir "$state" --run $run.runId
 ```
 
 Both commands default to `.yubi-software-factory` in your home directory. Use a local state directory that supports hard links and keep it outside the target checkout. Repeating the same approval for the same checkout and base commit reuses the original branch, worktree, and record. A change to the saved approval details reports a conflict. A start for a different bite reports the active run ID.
+
+## Inspect the run instructions
+
+```powershell
+node src/cli.js instructions --state-dir "$state" --run $run.runId
+```
+
+The command prints `AGENTS.md` and the selected skill with their repository-relative paths, worktree, and source commit. Both files are read from the approved commit through the run worktree. Use `--skill feature`, `--skill debug`, `--skill optimize`, or `--skill refactor` to select `skills/<name>/SKILL.md`. Pass a repository-relative skill path for a different layout.
