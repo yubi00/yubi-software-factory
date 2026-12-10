@@ -11,8 +11,8 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const stateRoot = mkdtempSync(join(tmpdir(), 'factory-state-test-'));
 after(() => rmSync(stateRoot, { recursive: true, force: true }));
 
-function fixture(context) {
-  const repo = execFileSync(process.execPath, ['fixtures/create-repo.js'], { cwd: root, encoding: 'utf8' }).trim();
+function fixture(context, name = 'approved-bite') {
+  const repo = execFileSync(process.execPath, ['fixtures/create-repo.js', name], { cwd: root, encoding: 'utf8' }).trim();
   context.after(() => rmSync(repo, { recursive: true, force: true }));
   return repo;
 }
@@ -23,9 +23,11 @@ function cli(args, nodeArgs = []) {
   return result;
 }
 
-function startArgs(stateDir, repo, { bite = '1.1', behavior = 'Print a greeting.', skill = 'skills/feature/SKILL.md' } = {}) {
+function startArgs(stateDir, repo, {
+  bite = '1.1', behavior = 'Print a greeting.', acceptanceCase = 'Handle a supplied name.', skill = 'skills/feature/SKILL.md',
+} = {}) {
   return ['start', '--state-dir', stateDir, '--repo', repo, '--base', 'main', '--plan', 'DEV_PLAN.md',
-    '--phase', '1', '--bite', bite, '--expected-behavior', behavior, '--acceptance-case', 'Handle a supplied name.',
+    '--phase', '1', '--bite', bite, '--expected-behavior', behavior, '--acceptance-case', acceptanceCase,
     '--skill', skill];
 }
 
@@ -66,22 +68,23 @@ test('an interruption after Git creates the worktree leaves a readable record an
   const repo = fixture(context);
   const stateDir = join(stateRoot, 'interruption');
   const start = startArgs(stateDir, repo);
-  const stopBeforeReplace = encodeURIComponent(`
+  const stopBeforePublication = encodeURIComponent(`
     import fs from 'node:fs';
     import { syncBuiltinESMExports } from 'node:module';
-    const rename = fs.renameSync;
-    fs.renameSync = (source, destination) => {
+    const link = fs.linkSync;
+    fs.linkSync = (source, destination) => {
       if (JSON.parse(fs.readFileSync(source, 'utf8')).stage === 'prepared') process.exit(73);
-      rename(source, destination);
+      link(source, destination);
     };
     syncBuiltinESMExports();
   `);
-  assert.equal(cli(start, ['--import', `data:text/javascript,${stopBeforeReplace}`]).status, 73);
+  assert.equal(cli(start, ['--import', `data:text/javascript,${stopBeforePublication}`]).status, 73);
 
-  const runs = join(stateDir, 'runs');
-  const pendingFiles = readdirSync(runs).filter((name) => name.endsWith('.tmp'));
+  const [recordFile] = readdirSync(join(stateDir, 'runs'));
+  const snapshots = join(stateDir, 'snapshots', recordFile.replace(/\.json$/, ''));
+  const pendingFiles = readdirSync(snapshots).filter((name) => name.endsWith('.tmp'));
   assert.equal(pendingFiles.length, 1);
-  const pending = JSON.parse(readFileSync(join(runs, pendingFiles[0]), 'utf8'));
+  const pending = JSON.parse(readFileSync(join(snapshots, pendingFiles[0]), 'utf8'));
   assert.equal(pending.stage, 'prepared');
   const saved = json(cli(['status', '--state-dir', stateDir, '--run', pending.runId]));
   assert.equal(saved.stage, 'validated');
@@ -92,6 +95,23 @@ test('an interruption after Git creates the worktree leaves a readable record an
   assert.equal(resumed.branch, pending.branch);
   assert.equal(resumed.stage, 'prepared');
   assert.deepEqual(resumed.attempts.map(({ status }) => status), ['interrupted', 'passed']);
+});
+
+test('record updates work when Windows denies replacing an existing file', (context) => {
+  const repo = fixture(context);
+  const stateDir = join(stateRoot, 'rename-denied');
+  const denyRename = encodeURIComponent(`
+    import fs from 'node:fs';
+    import { syncBuiltinESMExports } from 'node:module';
+    fs.renameSync = () => {
+      throw Object.assign(new Error('Simulated Windows sharing error'), { code: 'EPERM' });
+    };
+    syncBuiltinESMExports();
+  `);
+  const record = json(cli(startArgs(stateDir, repo), ['--import', `data:text/javascript,${denyRename}`]));
+  assert.equal(record.stage, 'prepared');
+  assert.deepEqual(json(cli(['status', '--state-dir', stateDir, '--run', record.runId])), record);
+  assert.deepEqual(readdirSync(join(stateDir, 'runs')), [`${record.runId}.json`]);
 });
 
 test('invalid approvals and unknown status lookups leave the state directory untouched', (context) => {
@@ -167,4 +187,27 @@ test('a missing named skill reports its resolved path before reserving a run', (
   assert.equal(result.status, 1);
   assert.match(result.stderr, /The skill "skills\/debug\/SKILL\.md" is missing/);
   assert.equal(existsSync(stateDir), false);
+});
+
+test('the to-do fixture persists tasks and prepares the incomplete feature as a factory run', (context) => {
+  const repo = fixture(context, 'todo');
+  const data = join(stateRoot, 'todo-data.json');
+  const todo = (...args) => execFileSync(process.execPath, [join(repo, 'todo.mjs'), '--data', data, ...args], { encoding: 'utf8' });
+  assert.equal(todo('add', 'Buy milk').trim(), 'Added task 1');
+  assert.equal(todo('list').trim(), '1 [ ] Buy milk');
+
+  const stateDir = join(stateRoot, 'todo-run');
+  const run = json(cli(startArgs(stateDir, repo, {
+    behavior: 'Complete a task by ID.',
+    acceptanceCase: 'Completing task 1 shows it checked in a fresh list process.',
+    skill: 'feature',
+  })));
+  assert.equal(run.stage, 'prepared');
+  assert.match(run.approval.planItem.text, /1\.1 · Complete a task/);
+  assert.equal(existsSync(join(run.worktree, 'todo.mjs')), true);
+
+  const instructions = json(cli(['instructions', '--state-dir', stateDir, '--run', run.runId]));
+  assert.equal(instructions.sourceRevision, run.approval.baseRevision);
+  assert.match(instructions.instructions.contents, /Working on the to-do fixture/);
+  assert.match(instructions.skill.contents, /Add a to-do feature/);
 });

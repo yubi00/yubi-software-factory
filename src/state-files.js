@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { linkSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { linkSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 
 export function readState(path) {
@@ -11,16 +11,15 @@ export function readState(path) {
   }
 }
 
-export function writeState(path, value, { replace = false } = {}) {
+export function writeState(path, value) {
   mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
   const pending = `${path}.${randomUUID()}.tmp`;
   try {
     writeFileSync(pending, `${JSON.stringify(value, null, 2)}\n`, { flag: 'wx', mode: 0o600, flush: true });
-    if (replace) renameSync(pending, path);
-    else linkSync(pending, path);
+    linkSync(pending, path);
     return true;
   } catch (error) {
-    if (!replace && error.code === 'EEXIST') return false;
+    if (error.code === 'EEXIST') return false;
     throw error;
   } finally {
     rmSync(pending, { force: true });

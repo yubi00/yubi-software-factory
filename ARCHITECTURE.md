@@ -28,10 +28,14 @@ Store one versioned JSON record per run in the runner state directory. Write and
 
 The state directory has one active-run reservation, published before Git changes. The run ID determines the branch and worktree location, and the record stores both before preparation begins. This keeps the developer checkout usable and gives a retry known locations to inspect after an interruption.
 
-Each preparation attempt publishes a single owner on the local host. A concurrent start of the same bite can wait for the saved result. A retry can advance past a process that has exited and adopt a worktree already registered against the approved branch and base. Subsequent record updates use an atomic rename over the previous JSON file. State and preparation ownership belong to a single host.
+Each preparation attempt publishes a single owner on the local host. A concurrent start of the same bite can wait for the saved result. A retry can advance past a process that has exited and adopt a worktree already registered against the approved branch and base. The original design used an atomic rename for record updates. [Run-state snapshots](#run-state-snapshots) supersede that write strategy. State and preparation ownership belong to a single host.
 
 ## Bite 2.1 — Resolve target instructions at the approved commit
 
 The runner checks the checkout and branch recorded for the run, then reads `AGENTS.md` and the selected skill from the approved commit through that checkout. It returns the source revision and both paths with the contents. The approved commit keeps this input reproducible even when the developer or run checkout has local edits.
 
 Four workflow names resolve to `skills/<name>/SKILL.md` in the target repository. A repository-relative path can select a skill in a different layout. The resolved path is saved in the approval so the same file is used when the run resumes.
+
+## Run-state snapshots
+
+Concurrent starts on Windows exposed a sharing error when replacing the existing run JSON. Publish each complete update at a new numbered filename with the same atomic hard-link protocol as initial creation. Readers use the latest published version. The original run file remains a readable starting point for runs created before this change. Each update costs one small JSON file and concurrent writers for the same version get a conflict.
