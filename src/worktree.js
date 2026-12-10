@@ -79,7 +79,7 @@ function runPreparation(stateDir, record, number) {
   return saveRun(stateDir, { ...reserved, stage: 'prepared', attempts: [...attempts, { ...attempt, status: 'passed' }] });
 }
 
-function isRunning(pid) {
+export function isRunning(pid) {
   try {
     process.kill(pid, 0);
     return true;

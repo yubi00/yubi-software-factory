@@ -54,6 +54,12 @@ The `build` command starts a fresh Codex CLI session in the run worktree. It rec
 
 The builder can make routine implementation decisions within the approved scope. It records a specific question and stops when a requirement needs clarification or an architecture decision. The runner allows one automatic retry after a recognized transient provider error before tool activity, provided the worktree still matches the QA baseline. The `built` stage leaves a local diff for draft publication and independent verification.
 
+## Bite 2.3 — Publish and reconcile a draft PR
+
+The local Git CLI commits and pushes the isolated build. Use the GitHub CLI for pull requests with the operator's existing authentication. The selected Git remote identifies the destination GitHub repository, and the operator supplies the base branch. Confirm GitHub repository access and that the destination branch contains the approved base before committing.
+
+Reserve the destination and staged Git tree in run state before committing. A retry can recognize the same commit by its tree, parent, and run trailer. Check the remote branch and its associated pull request before repeating a push or PR creation. This allows a retry to recover a remote draft when the process stopped before saving the PR number. The draft body links to the approved plan item and acceptance tests, with the recorded baseline and build exit statuses.
+
 ## Run-state snapshots
 
 Concurrent starts on Windows exposed a sharing error when replacing the existing run JSON. Publish each complete update at a new numbered filename with the same atomic hard-link protocol as initial creation. Readers use the latest published version. The original run file remains a readable starting point for runs created before this change. Each update costs one small JSON file and concurrent writers for the same version get a conflict.

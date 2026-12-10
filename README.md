@@ -61,6 +61,16 @@ node src/cli.js build --state-dir "$state" --run $run.runId
 
 Look for `built`, the changed files, and a passing rerun of the recorded QA tests. If a decision is needed, `status` shows `build-blocked` and the builder's question. A completed run returns its saved result if you repeat `build`.
 
+## Publish a draft pull request
+
+Use a target repository with a GitHub remote, a Git commit identity, and a signed-in GitHub CLI. The destination branch must contain the approved base commit. The remote defaults to `origin` and can be selected with `--remote`.
+
+```powershell
+node src/cli.js publish --state-dir "$state" --run $run.runId --base main
+```
+
+Look for `draft-published` and the saved `pullRequest` number, URL, and head revision. The draft links the approved plan item and acceptance tests and records their exit statuses. If publication stops partway through, repeat the same command to reconcile the commit, pushed branch, and draft.
+
 ## Prepare your own project
 
 Use the [generic project starter](templates/project) for a checkout you want to run through the factory. Adapt `AGENTS.md` with the project's setup and verification commands, add an approved item to `DEV_PLAN.md`, and copy the workflow skills you plan to use. Commit those files before selecting the base revision for a run.

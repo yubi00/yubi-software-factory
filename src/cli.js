@@ -3,6 +3,7 @@ import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { buildRun } from './build.js';
 import { resolveInstructions } from './instructions.js';
+import { publishRun } from './publish.js';
 import { prepareAcceptanceTests } from './qa.js';
 import { readRun } from './run-store.js';
 import { validateRequest } from './validate.js';
@@ -67,6 +68,11 @@ const commands = {
     required: () => ['run'],
     run: (values) => buildRun(stateDir(values), values.run),
   },
+  publish: {
+    options: { ...runOptions, base: { type: 'string' }, remote: { type: 'string' } },
+    required: () => ['run', 'base'],
+    run: (values) => publishRun(stateDir(values), values.run, { remote: values.remote, base: values.base }),
+  },
 };
 
 const usage = `Usage: node src/cli.js validate --repo <checkout> --base <revision>
@@ -78,7 +84,8 @@ const usage = `Usage: node src/cli.js validate --repo <checkout> --base <revisio
   node src/cli.js status --run <run-id> [--state-dir <directory>]
   node src/cli.js instructions --run <run-id> [--state-dir <directory>]
   node src/cli.js qa --run <run-id> [--state-dir <directory>]
-  node src/cli.js build --run <run-id> [--state-dir <directory>]`;
+  node src/cli.js build --run <run-id> [--state-dir <directory>]
+  node src/cli.js publish --run <run-id> --base <branch> [--remote <name>] [--state-dir <directory>]`;
 
 function stateDir(values) {
   const path = values['state-dir'] ?? join(homedir(), '.yubi-software-factory');
