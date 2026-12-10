@@ -26,6 +26,16 @@ test('completes a task', (context) => {
 });
 `;
 
+const completion = `    case 'complete': {
+      const tasks = readTasks(values.data);
+      const task = tasks.find(({ id }) => String(id) === args[0]);
+      if (!task) throw new Error('Unknown task ID ' + args[0]);
+      task.completed = true;
+      saveTasks(values.data, tasks);
+      break;
+    }
+`;
+
 function stubProvider(directory, mode) {
   const path = process.platform === 'win32'
     ? join(directory, 'node_modules', '@openai', 'codex', 'bin', 'codex.js')
@@ -34,7 +44,7 @@ function stubProvider(directory, mode) {
   writeFileSync(path, `#!/usr/bin/env node
 const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
-const { appendFileSync, mkdirSync, readFileSync, writeFileSync } = require('node:fs');
+const { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } = require('node:fs');
 const prompt = readFileSync(0, 'utf8');
 assert.match(prompt, /Completing task 1 marks only that task/);
 assert.match(prompt, /An unknown ID exits 1/);
@@ -42,16 +52,41 @@ assert.match(prompt, /Working on the to-do fixture/);
 assert.match(prompt, /Add a to-do feature/);
 assert.ok(process.argv.includes('workspace-write'));
 const path = 'test/complete.test.mjs';
-mkdirSync('test', { recursive: true });
-writeFileSync(path, ${JSON.stringify(testSource)}, { flag: 'wx' });
-const result = spawnSync(process.execPath, ['--test', path], { encoding: 'utf8' });
 const command = 'node --test ' + path;
 const emit = (item) => console.log(JSON.stringify({ type: 'item.completed', item }));
-if (${JSON.stringify(mode)} === 'modify-app') appendFileSync('todo.mjs', ${JSON.stringify('\n// Unexpected change\n')});
-if (${JSON.stringify(mode)} !== 'no-execution') emit({ type: 'command_execution', command,
-  exit_code: result.status, aggregated_output: result.stdout });
-emit({ type: 'agent_message', text: JSON.stringify({ outcome: 'expected-failure', testFiles: [path], command,
-  summary: 'The CLI reports that complete is an unknown command.' }) });
+const message = (report) => emit({ type: 'agent_message', text: JSON.stringify(report) });
+const runTests = () => {
+  const result = spawnSync(process.execPath, ['--test', path], { encoding: 'utf8' });
+  emit({ type: 'command_execution', command, exit_code: result.status, aggregated_output: result.stdout });
+};
+const mode = ${JSON.stringify(mode)};
+if (prompt.startsWith('You are the builder')) {
+  assert.match(prompt, /qaBaseline/);
+  assert.ok(prompt.includes(command));
+  if (mode === 'needs-decision') {
+    message({ outcome: 'needs-decision', command: '', summary: 'A persistent store requires a choice.',
+      question: 'Should tasks use the existing JSON file or a hosted database?' });
+    process.exit(0);
+  }
+  const marker = ${JSON.stringify(join(directory, 'attempted'))};
+  if (mode === 'always-unavailable' || (mode === 'retry-build' && !existsSync(marker))) {
+    writeFileSync(marker, 'attempted');
+    console.error('503 Service Unavailable');
+    process.exit(1);
+  }
+  const todo = readFileSync('todo.mjs', 'utf8');
+  writeFileSync('todo.mjs', todo.replace('    default:', ${JSON.stringify(completion)} + '    default:'));
+  if (mode === 'rewrite-tests') appendFileSync(path, ${JSON.stringify('\n// Unexpected test change\n')});
+  runTests();
+  message({ outcome: 'implemented', command, summary: 'Implemented complete by task ID.', question: '' });
+} else {
+  mkdirSync('test', { recursive: true });
+  writeFileSync(path, ${JSON.stringify(testSource)}, { flag: 'wx' });
+  if (mode === 'modify-app') appendFileSync('todo.mjs', ${JSON.stringify('\n// Unexpected change\n')});
+  if (mode !== 'no-execution') runTests();
+  message({ outcome: 'expected-failure', testFiles: [path], command,
+    summary: 'The CLI reports that complete is an unknown command.' });
+}
 `, { mode: 0o755 });
   const pathKey = Object.keys(process.env).find((key) => key.toUpperCase() === 'PATH') ?? 'PATH';
   return { ...process.env, [pathKey]: `${directory}${delimiter}${process.env[pathKey] ?? ''}` };
@@ -115,4 +150,63 @@ test('pre-build QA blocks when the report has no matching command evidence', (co
   assert.equal(saved.stage, 'prepared');
   assert.deepEqual(saved.evidence, []);
   assert.equal(existsSync(join(run.worktree, 'test', 'complete.test.mjs')), true);
+});
+
+function prepareForBuild(context, mode) {
+  const { cli, run } = fixture(context, mode);
+  const result = cli('qa', '--run', run.runId);
+  assert.equal(result.status, 0, result.stderr);
+  return { cli, run: JSON.parse(result.stdout) };
+}
+
+test('builder preserves the QA tests and records their passing result', (context) => {
+  const { cli, run } = prepareForBuild(context);
+  const result = cli('build', '--run', run.runId);
+  assert.equal(result.status, 0, result.stderr);
+  const built = JSON.parse(result.stdout);
+  assert.equal(built.stage, 'built');
+  assert.deepEqual(built.evidence.at(-1).changedFiles, ['todo.mjs']);
+  assert.equal(built.evidence.at(-1).exitCode, 0);
+  assert.equal(readFileSync(join(run.worktree, 'test', 'complete.test.mjs'), 'utf8'), testSource);
+  assert.match(readFileSync(join(run.worktree, 'todo.mjs'), 'utf8'), /case 'complete'/);
+  assert.deepEqual(JSON.parse(cli('build', '--run', run.runId).stdout), built);
+});
+
+test('builder saves the question when the agent needs a scope decision', (context) => {
+  const { cli, run } = prepareForBuild(context, 'needs-decision');
+  const result = cli('build', '--run', run.runId);
+  assert.equal(result.status, 1);
+  const saved = JSON.parse(cli('status', '--run', run.runId).stdout);
+  assert.equal(saved.stage, 'build-blocked');
+  assert.equal(saved.decision, 'Should tasks use the existing JSON file or a hosted database?');
+  assert.doesNotMatch(readFileSync(join(run.worktree, 'todo.mjs'), 'utf8'), /case 'complete'/);
+});
+
+test('builder blocks when the agent rewrites the acceptance tests', (context) => {
+  const { cli, run } = prepareForBuild(context, 'rewrite-tests');
+  const result = cli('build', '--run', run.runId);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /builder changed the approved QA acceptance tests/);
+  const saved = JSON.parse(cli('status', '--run', run.runId).stdout);
+  assert.equal(saved.stage, 'build-blocked');
+  assert.equal(saved.evidence.at(-1).stage, 'pre-build-qa');
+});
+
+test('builder retries a transient outage once and records a successful second attempt', (context) => {
+  const { cli, run } = prepareForBuild(context, 'retry-build');
+  const result = cli('build', '--run', run.runId);
+  assert.equal(result.status, 0, result.stderr);
+  const saved = JSON.parse(result.stdout);
+  assert.equal(saved.stage, 'built');
+  assert.deepEqual(saved.attempts.filter((attempt) => attempt.stage === 'build').map((attempt) => attempt.status), ['failed', 'passed']);
+});
+
+test('builder stops after two transient failures', (context) => {
+  const { cli, run } = prepareForBuild(context, 'always-unavailable');
+  const result = cli('build', '--run', run.runId);
+  assert.equal(result.status, 1);
+  const saved = JSON.parse(cli('status', '--run', run.runId).stdout);
+  assert.equal(saved.stage, 'build-blocked');
+  assert.deepEqual(saved.attempts.filter((attempt) => attempt.stage === 'build').map((attempt) => attempt.status), ['failed', 'failed']);
+  assert.match(saved.blockedReason, /503 Service Unavailable/);
 });

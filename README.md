@@ -51,6 +51,16 @@ node src/cli.js qa --state-dir "$state" --run $run.runId
 
 QA reads the approved cases, creates test files in the worktree, and runs the tests against the starting code. Look for `acceptance-tests-prepared` and the recorded test command, exit code, and output. The expected failure is the baseline for the builder. Repeat `qa` to retrieve the saved result.
 
+## Run the builder
+
+After QA has recorded the failing baseline, start the builder in the same worktree.
+
+```powershell
+node src/cli.js build --state-dir "$state" --run $run.runId
+```
+
+Look for `built`, the changed files, and a passing rerun of the recorded QA tests. If a decision is needed, `status` shows `build-blocked` and the builder's question. A completed run returns its saved result if you repeat `build`.
+
 ## Prepare your own project
 
 Use the [generic project starter](templates/project) for a checkout you want to run through the factory. Adapt `AGENTS.md` with the project's setup and verification commands, add an approved item to `DEV_PLAN.md`, and copy the workflow skills you plan to use. Commit those files before selecting the base revision for a run.

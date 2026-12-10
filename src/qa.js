@@ -1,25 +1,11 @@
-import { lstatSync } from 'node:fs';
 import { join } from 'node:path';
-import { runCodexSession } from './codex.js';
-import { git } from './git.js';
+import { recordedCommand, runCodexSession } from './codex.js';
 import { resolveInstructions } from './instructions.js';
 import { readRun, saveRun } from './run-store.js';
 import { writeState } from './state-files.js';
+import { assertAtBase, checkoutChanges, fileHashes } from './worktree.js';
 
 const schema = new URL('./qa-report.schema.json', import.meta.url);
-
-function assertAtBase(run) {
-  const branch = git(run.worktree, ['symbolic-ref', 'HEAD'], 'Could not identify the QA worktree branch.').trim();
-  const head = git(run.worktree, ['rev-parse', 'HEAD'], 'Could not identify the QA worktree revision.').trim();
-  if (branch !== `refs/heads/${run.branch}` || head !== run.approval.baseRevision) {
-    throw new Error('The QA worktree must be on the reserved branch at the approved base commit.');
-  }
-}
-
-function checkoutChanges(worktree) {
-  return git(worktree, ['status', '--porcelain=v1', '-z', '--untracked-files=all'], 'Could not inspect QA worktree changes.')
-    .split('\0').filter(Boolean);
-}
 
 function promptFor(run, sources) {
   const context = {
@@ -44,26 +30,22 @@ ${JSON.stringify(context, null, 2)}
 function verifyEvidence(run, { report, commands }) {
   assertAtBase(run);
   const changes = checkoutChanges(run.worktree);
-  if (changes.some((change) => !change.startsWith('?? '))) {
+  if (changes.some((change) => change.index !== '?' || change.status !== '?')) {
     throw new Error('QA changed existing files or the index. Inspect the worktree before proceeding.');
   }
   if (report?.outcome !== 'expected-failure') {
     const reason = typeof report?.summary === 'string' && report.summary.trim();
     throw new Error(reason ? `QA could not establish the baseline. ${reason}` : 'QA did not report an expected failure.');
   }
-  const files = changes.map((change) => change.slice(3)).sort();
+  const files = changes.map((change) => change.path).sort();
   const reportedFiles = Array.isArray(report.testFiles) && report.testFiles.every((path) => typeof path === 'string')
     ? report.testFiles.map((path) => path.replaceAll('\\', '/').replace(/^\.\//, '')).sort()
     : [];
-  if (!files.length || files.length !== reportedFiles.length || files.some((path, index) =>
-    path !== reportedFiles[index] || !lstatSync(join(run.worktree, path)).isFile())) {
+  if (!files.length || files.length !== reportedFiles.length || files.some((path, index) => path !== reportedFiles[index])) {
     throw new Error('The QA report must identify every new acceptance test file in the worktree.');
   }
 
-  const normalizeCommand = (command) => command.replace(/\\+/g, '/').replace(/\s+/g, ' ').trim();
-  const command = typeof report.command === 'string' && normalizeCommand(report.command);
-  const execution = command && commands.findLast((item) =>
-    typeof item.command === 'string' && normalizeCommand(item.command).includes(command));
+  const execution = recordedCommand(commands, report.command);
   if (!execution || execution.exit_code <= 0 || typeof execution.aggregated_output !== 'string' || !execution.aggregated_output.trim()) {
     throw new Error('QA must report a test command that ran and captured a failing baseline.');
   }
@@ -72,6 +54,8 @@ function verifyEvidence(run, { report, commands }) {
     stage: 'pre-build-qa',
     sourceRevision: run.approval.baseRevision,
     testFiles: files,
+    testFileHashes: fileHashes(run.worktree, files),
+    testCommand: report.command.trim(),
     command: execution.command,
     exitCode: execution.exit_code,
     output: execution.aggregated_output,

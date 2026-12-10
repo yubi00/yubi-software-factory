@@ -1,0 +1,11 @@
+{
+  "type": "object",
+  "properties": {
+    "outcome": { "type": "string", "enum": ["implemented", "needs-decision", "blocked"] },
+    "command": { "type": "string" },
+    "summary": { "type": "string" },
+    "question": { "type": "string" }
+  },
+  "required": ["outcome", "command", "summary", "question"],
+  "additionalProperties": false
+}

@@ -20,7 +20,17 @@ function codexCommand() {
     const npmEntry = join(directory, 'node_modules', '@openai', 'codex', 'bin', 'codex.js');
     if (isFile(npmEntry)) return [process.execPath, npmEntry];
   }
-  throw new Error('Could not find Codex CLI on PATH. Install the Codex CLI and sign in before running QA.');
+  throw new Error('Could not find Codex CLI on PATH. Install the Codex CLI and sign in before dispatching an agent.');
+}
+
+export function normalizeCommand(command) {
+  return command.replace(/\\+/g, '/').replace(/\s+/g, ' ').trim();
+}
+
+export function recordedCommand(commands, command) {
+  const expected = typeof command === 'string' && normalizeCommand(command);
+  return expected && commands.findLast((item) =>
+    typeof item.command === 'string' && normalizeCommand(item.command).includes(expected));
 }
 
 export async function runCodexSession({ cwd, prompt, schema }) {
@@ -37,10 +47,13 @@ export async function runCodexSession({ cwd, prompt, schema }) {
     const child = execFile(file, args, { cwd, env, timeout: 300_000, maxBuffer: 4 * 1024 * 1024, windowsHide: true },
       (error, stdout, stderr) => {
         if (!error) return resolve(stdout);
-        if (error.killed) return reject(new Error('Codex QA session exceeded the five-minute limit.'));
+        if (error.killed) return reject(new Error('Codex session exceeded the five-minute limit.'));
         if (error.code === 'ENOENT') return reject(new Error('Could not find Codex CLI on PATH.'));
         const detail = stderr.trim() || stdout.trim() || error.message;
-        reject(new Error(`Codex QA session failed. ${detail.slice(-2000)}`));
+        const retryable = Number.isInteger(error.code)
+          && /\b(?:502 Bad Gateway|503 Service Unavailable|504 Gateway Timeout|stream disconnected)\b/i.test(detail)
+          && !/"type"\s*:\s*"(?:command_execution|file_change)"/.test(stdout);
+        reject(Object.assign(new Error(`Codex session failed. ${detail.slice(-2000)}`), { retryable }));
       });
     // execFile reports launch and early-exit failures through its callback.
     child.stdin.on('error', () => {});
@@ -55,13 +68,13 @@ export async function runCodexSession({ cwd, prompt, schema }) {
   }
   const completed = events.filter((event) => event.type === 'item.completed').map((event) => event.item);
   const response = completed.findLast((item) => item?.type === 'agent_message');
-  if (!response) throw new Error('Codex finished without a QA report.');
+  if (!response) throw new Error('Codex finished without a structured report.');
 
   let report;
   try {
     report = JSON.parse(response.text);
   } catch (error) {
-    throw new Error('Codex returned an invalid QA report.', { cause: error });
+    throw new Error('Codex returned an invalid structured report.', { cause: error });
   }
   const commands = completed.filter((item) => item?.type === 'command_execution' && Number.isInteger(item.exit_code));
   return { report, commands };

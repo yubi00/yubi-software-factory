@@ -1,9 +1,31 @@
-import { existsSync, mkdirSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, lstatSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { git } from './git.js';
 import { readRun, reserveRun, saveRun } from './run-store.js';
 import { readState, writeState } from './state-files.js';
+
+export function assertAtBase(run) {
+  const branch = git(run.worktree, ['symbolic-ref', 'HEAD'], 'Could not identify the worktree branch.').trim();
+  const head = git(run.worktree, ['rev-parse', 'HEAD'], 'Could not identify the worktree revision.').trim();
+  if (branch !== `refs/heads/${run.branch}` || head !== run.approval.baseRevision) {
+    throw new Error('The worktree must be on the reserved branch at the approved base commit.');
+  }
+}
+
+export function checkoutChanges(worktree) {
+  return git(worktree, ['status', '--porcelain=v1', '-z', '--untracked-files=all', '--no-renames'], 'Could not inspect worktree changes.')
+    .split('\0').filter(Boolean).map((change) => ({ index: change[0], status: change[1], path: change.slice(3) }));
+}
+
+export function fileHashes(worktree, paths) {
+  return paths.map((path) => {
+    const file = join(worktree, path);
+    if (!lstatSync(file).isFile()) throw new Error(`Expected a regular file in the worktree at "${path}".`);
+    return { path, sha256: createHash('sha256').update(readFileSync(file)).digest('hex') };
+  });
+}
 
 function registeredWorktree(repo, worktree) {
   const list = git(repo, ['worktree', 'list', '--porcelain', '-z'], 'Could not list Git worktrees.');
