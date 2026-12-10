@@ -14,7 +14,7 @@ ImmortalDoc is the pilot. The runner owns worktrees, agent dispatch, retries, ev
 
 ## Phase checklist
 
-- [ ] Phase 1 — Define the run contract and prepare the checkout
+- [x] Phase 1 — Define the run contract and prepare the checkout
 - [ ] Phase 2 — Implement one bite and publish its draft PR
 - [ ] Phase 3 — Collect QA evidence and independent review
 - [ ] Phase 4 — Verify the revision and recover interrupted runs
@@ -29,13 +29,19 @@ ImmortalDoc is the pilot. The runner owns worktrees, agent dispatch, retries, ev
   - **Observed result** — The valid command exited `0` and printed the full approval for phase `1`, bite `1.1`, at `DEV_PLAN.md` line 5. The incomplete command exited `1` and named `--acceptance-case`. The phase `2` command exited `1` and reported that bite `1.1` was absent from that phase. Git state matched before and after. All five CLI tests passed, including byte comparisons of the index and fixture files and validation against a dirty checkout.
   - **Gaps or follow-up** — Run persistence begins in Bite 1.2. The standalone demo needed sandbox approval to launch Git from Node on this Windows host.
 - [x] **1.2 · Define the run record.** Assign a stable run ID and persist the bite identity, base, branch, worktree, stage, attempts, evidence, PR reference and blocked reason as each becomes available. Verify status survives a CLI restart and interrupted persistence leaves a readable record.
-  - **Revision / PR** — `bite/1.2-persist-run-record` (`Implement Bite 1.2 persistent run records`).
+  - **Revision / PR** — `3f59603`, [draft PR #2](https://github.com/yubi00/yubi-software-factory/pull/2).
   - **Commands and fixtures** — Ran `node fixtures/create-repo.js`, then `node src/cli.js start`, `node src/cli.js status`, and an identical `start` with an isolated state directory. Ran `npm.cmd test`.
   - **Observed result** — All three commands returned the same validated record and the state directory contained one JSON record. All eight tests passed. The interruption test stopped a separate process before publishing its temporary file, read the existing record through `status`, and successfully retried the interrupted start.
   - **Gaps or follow-up** — State needs a local filesystem with hard-link support. Bite 1.3 reserves the active run and fills in the branch and worktree fields.
-- [ ] **1.3 · Prepare one worktree.** Reserve the run before creating the branch and worktree. Verify two attempts to start the same approved bite converge on the original run, a second active bite waits or reports busy, and the developer's checkout stays usable.
+- [x] **1.3 · Prepare one worktree.** Reserve the run before creating the branch and worktree. Verify two attempts to start the same approved bite converge on the original run, a second active bite waits or reports busy, and the developer's checkout stays usable.
+  - **Revision / PR** — `bite/1.3-prepare-run-worktree` (`Implement Bite 1.3 isolated worktree preparation`).
+  - **Commands and fixtures** — Ran `node fixtures/create-repo.js`, `node src/cli.js start` twice for bite `1.1`, and `start` for bite `1.10` in the same state directory. Inspected `git worktree list --porcelain`, `git branch --list 'factory/*'`, `git rev-parse HEAD` in the prepared worktree, and `git status --short --branch` in the developer checkout. Ran `npm.cmd test`.
+  - **Observed result** — The starts for bite `1.1` returned the same prepared record. One factory branch and one linked worktree shared the approved fixture base `13657e3b3d414e5ea33339b851a6b5c0897cf3b1`. The second bite reported the active run as busy, and developer checkout status matched before and after. All nine tests passed, including simultaneous starts, preservation of a dirty developer checkout, and reuse after interrupting publication of the prepared record.
+  - **Gaps or follow-up** — The active slot is reserved for the run lifecycle. Later stages will finalize the run and reconcile more interruption points.
 
 **Exit check:** Start a fixture bite twice. Inspect one run, one branch and one worktree rooted at the requested base revision.
+
+**Result:** Passed with the isolated fixture used for Bite 1.3.
 
 ## Phase 2 — Implement one bite and publish its draft PR
 

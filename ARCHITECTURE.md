@@ -23,3 +23,9 @@ The ID is a SHA-256 digest of the resolved checkout path, base commit, plan path
 ### Publish complete JSON records on the local filesystem
 
 Store one versioned JSON record per run in the runner state directory. Write and flush a temporary file beside the final record, then publish it with a hard link that preserves any existing record. Readers open the final filename, so a process interrupted before publication leaves existing records readable and the interrupted start can be retried. This assumes a local filesystem with hard-link support.
+
+## Bite 1.3 — Reserve the run and prepare an isolated Git worktree
+
+The state directory has one active-run reservation, published before Git changes. The run ID determines the branch and worktree location, and the record stores both before preparation begins. This keeps the developer checkout usable and gives a retry known locations to inspect after an interruption.
+
+Each preparation attempt publishes a single owner on the local host. A concurrent start of the same bite can wait for the saved result. A retry can advance past a process that has exited and adopt a worktree already registered against the approved branch and base. Subsequent record updates use an atomic rename over the previous JSON file. State and preparation ownership belong to a single host.

@@ -21,9 +21,9 @@ node src/cli.js validate --repo "$fixture" --base main --plan DEV_PLAN.md --phas
 
 Run the CLI tests with `npm test`.
 
-## Save an approved run
+## Start an approved run
 
-Use `start` with the same approval options to save a run record. Use the returned `runId` with `status` to read the saved record in a new process.
+Use `start` with the same approval options to save a run record and prepare an isolated Git worktree. Use the returned `runId` with `status` to read the saved record in a new process.
 
 ```powershell
 $state = Join-Path ([IO.Path]::GetTempPath()) ("factory-state-" + [guid]::NewGuid())
@@ -31,4 +31,4 @@ $run = node src/cli.js start --state-dir "$state" --repo "$fixture" --base main 
 node src/cli.js status --state-dir "$state" --run $run.runId
 ```
 
-Both commands default to `.yubi-software-factory` in your home directory. Use a local state directory that supports hard links and keep it outside the target checkout. Repeating the same approval for the same checkout and base commit returns the original record. A change to the saved approval details reports a conflict.
+Both commands default to `.yubi-software-factory` in your home directory. Use a local state directory that supports hard links and keep it outside the target checkout. Repeating the same approval for the same checkout and base commit reuses the original branch, worktree, and record. A change to the saved approval details reports a conflict. A start for a different bite reports the active run ID.
