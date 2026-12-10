@@ -1,0 +1,10 @@
+{
+  "plan": "DEV_PLAN.md",
+  "phase": "1",
+  "bite": "1.1",
+  "expectedBehavior": "Mark a task complete by ID.",
+  "acceptanceCases": [
+    "Completing task 1 marks only that task in a fresh list process.",
+    "An unknown ID exits 1 and preserves the saved tasks."
+  ]
+}

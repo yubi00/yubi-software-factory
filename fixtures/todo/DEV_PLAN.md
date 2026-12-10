@@ -2,4 +2,4 @@
 
 ## Phase 1 — Manage tasks
 
-- [ ] **1.1 · Complete a task.** Add `complete <id>` to mark an existing task as complete. Verify that a fresh `list` process shows `[x]` for the selected task and leaves other tasks open. An unknown ID should report an error, exit with status `1`, and leave the saved tasks intact.
+- [ ] **1.1 · Complete a task.** Add `complete <id>` to mark an existing task as complete. [Acceptance cases](bites/1.1.json)

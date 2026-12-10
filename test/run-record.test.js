@@ -201,19 +201,57 @@ test('the to-do fixture persists tasks and prepares the incomplete feature as a 
   assert.equal(todo('list').trim(), '1 [ ] Buy milk');
 
   const stateDir = join(stateRoot, 'todo-run');
-  const run = json(cli(startArgs(stateDir, repo, {
-    behavior: 'Complete a task by ID.',
-    acceptanceCase: 'Completing task 1 shows it checked in a fresh list process.',
-    skill: 'feature',
-  })));
+  const specPath = 'bites/1.1.json';
+  const specArgs = ['--repo', repo, '--base', 'main', '--spec', specPath, '--skill', 'feature'];
+  const localSpec = join(repo, specPath);
+  const spec = JSON.parse(readFileSync(localSpec, 'utf8'));
+  writeFileSync(localSpec, 'Uncommitted change');
+
+  const preview = json(cli(['validate', ...specArgs]));
+  assert.equal(preview.expectedBehavior, spec.expectedBehavior);
+  assert.deepEqual(preview.acceptanceCases, spec.acceptanceCases);
+
+  const run = json(cli(['start', ...specArgs, '--state-dir', stateDir]));
   assert.equal(run.stage, 'prepared');
+  assert.deepEqual(run.approval, preview);
   assert.match(run.approval.planItem.text, /1\.1 · Complete a task/);
   assert.equal(existsSync(join(run.worktree, 'todo.mjs')), true);
+  assert.equal(readFileSync(localSpec, 'utf8'), 'Uncommitted change');
+
+  const sameRun = json(cli(['start', '--repo', repo, '--base', 'main', '--skill', 'feature', '--state-dir', stateDir,
+    '--plan', spec.plan, '--phase', spec.phase, '--bite', spec.bite, '--expected-behavior', spec.expectedBehavior,
+    ...spec.acceptanceCases.flatMap((acceptanceCase) => ['--acceptance-case', acceptanceCase])]));
+  assert.deepEqual(sameRun, run);
 
   const instructions = json(cli(['instructions', '--state-dir', stateDir, '--run', run.runId]));
   assert.equal(instructions.sourceRevision, run.approval.baseRevision);
   assert.match(instructions.instructions.contents, /Working on the to-do fixture/);
   assert.match(instructions.skill.contents, /Add a to-do feature/);
+});
+
+test('start rejects conflicting or incomplete spec inputs before creating state', (context) => {
+  const repo = fixture(context, 'todo');
+  const stateDir = join(stateRoot, 'bad-spec');
+  const specPath = 'bites/1.1.json';
+  const start = ['start', '--state-dir', stateDir, '--repo', repo, '--base', 'main', '--spec', specPath];
+
+  const missingSkill = cli(start);
+  assert.equal(missingSkill.status, 1);
+  assert.match(missingSkill.stderr, /Missing or blank required input: --skill\./);
+
+  const mixed = cli([...start, '--skill', 'feature', '--bite', '1.1']);
+  assert.equal(mixed.status, 1);
+  assert.match(mixed.stderr, /Use --spec or individual bite flags/);
+
+  const path = join(repo, specPath);
+  const spec = JSON.parse(readFileSync(path, 'utf8'));
+  writeFileSync(path, JSON.stringify({ ...spec, acceptanceCases: [] }));
+  execFileSync('git', ['-C', repo, '-c', 'core.autocrlf=false', 'add', '--', specPath]);
+  commitFixture(repo, 'Add an incomplete bite spec');
+  const invalid = cli([...start, '--skill', 'feature']);
+  assert.equal(invalid.status, 1);
+  assert.match(invalid.stderr, /needs a nonempty acceptanceCases array/);
+  assert.equal(existsSync(stateDir), false);
 });
 
 test('the generic project starter waits for a committed plan item', (context) => {

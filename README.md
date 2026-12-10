@@ -59,19 +59,12 @@ node "$todo" --data "$data" add 'Buy milk'
 node "$todo" --data "$data" list
 ```
 
-Bite `1.1` asks the builder to add `complete <id>`. Preview the task and prepare its worktree with the factory CLI.
+Bite `1.1` asks the builder to add `complete <id>`. Its [bite spec](fixtures/todo/bites/1.1.json) is an example of the JSON format. Put one file per bite in the target repository and commit it before selecting the base revision. Supply the skill separately when you preview or start the run.
 
 ```powershell
-$approval = @(
-  '--repo', $fixture, '--base', 'main', '--plan', 'DEV_PLAN.md',
-  '--phase', '1', '--bite', '1.1', '--skill', 'feature',
-  '--expected-behavior', 'Mark a task complete by ID.',
-  '--acceptance-case', 'Completing task 1 marks only that task in a fresh list process.',
-  '--acceptance-case', 'An unknown ID exits 1 and preserves the saved tasks.'
-)
 $state = Join-Path ([IO.Path]::GetTempPath()) ("factory-state-" + [guid]::NewGuid())
-node src/cli.js validate @approval
-$run = node src/cli.js start @approval --state-dir "$state" | ConvertFrom-Json
+node src/cli.js validate --repo "$fixture" --base main --spec bites/1.1.json --skill feature
+$run = node src/cli.js start --repo "$fixture" --base main --spec bites/1.1.json --skill feature --state-dir "$state" | ConvertFrom-Json
 node src/cli.js status --state-dir "$state" --run $run.runId
 node src/cli.js instructions --state-dir "$state" --run $run.runId
 ```

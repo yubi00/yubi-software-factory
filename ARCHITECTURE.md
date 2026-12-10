@@ -10,6 +10,10 @@ The `validate` command uses the Node.js standard library and the local Git execu
 
 Resolve the base revision to a full commit ID, read the plan at that commit, and confirm that the selected skill path names a regular file there. This keeps the preview reproducible when the working tree has uncommitted edits. Validation uses read-only Git commands, so it can run before the factory creates run state, a branch, or a worktree.
 
+### Accept a committed bite spec
+
+An optional repository-relative `--spec` points to one JSON file with the plan, phase, bite, expected behavior, and acceptance cases. Resolve it from the same commit as the plan. The operator supplies the skill separately. Both input forms resolve to the same approval record, so switching from flags to a matching spec can reuse an existing run.
+
 ### Keep target repository details in the request
 
 Bite 1.1 supports plans with Markdown phase headings and checklist items identified by an exact bite ID. It requires exactly one matching item within the selected phase. The operator supplies both repository-relative paths so the same CLI can validate the local fixture and other repositories that use this plan format.

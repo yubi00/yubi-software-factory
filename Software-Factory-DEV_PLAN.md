@@ -27,6 +27,7 @@ ImmortalDoc is the pilot. The runner owns worktrees, agent dispatch, retries, ev
   - **Revision / PR** — `a161cfc`, [draft PR #1](https://github.com/yubi00/yubi-software-factory/pull/1). The local fixture resolved `main` to `3e18f7ff646bb793737291b4b52ef4925e0d3220`.
   - **Commands and fixtures** — Ran `node fixtures/create-repo.js` and the `node src/cli.js validate` commands in [README.md](README.md). Also validated `--phase 2 --bite 1.1` with one acceptance case. Compared `git show-ref`, `git worktree list --porcelain`, and `git status --porcelain=v1` before and after. Ran `npm.cmd test` on Windows with Node 24.15.0 and Git 2.50.1.
   - **Observed result** — The valid command exited `0` and printed the full approval for phase `1`, bite `1.1`, at `DEV_PLAN.md` line 5. The incomplete command exited `1` and named `--acceptance-case`. The phase `2` command exited `1` and reported that bite `1.1` was absent from that phase. Git state matched before and after. All five CLI tests passed, including byte comparisons of the index and fixture files and validation against a dirty checkout.
+  - **JSON spec follow-up** — Ran `node fixtures/create-repo.js todo`, then `validate` and `start` with `--base main --spec bites/1.1.json --skill feature` against the isolated fixture. `validate` printed both acceptance cases from the committed spec. `start` prepared a worktree at that same commit and `status` returned the prepared run. Mixing `--spec` with `--plan` exited `1`. All 18 CLI tests passed, including a repeat start through individual flags and validation with a dirty spec file.
   - **Gaps or follow-up** — Run persistence begins in Bite 1.2. The standalone demo needed sandbox approval to launch Git from Node on this Windows host.
 - [x] **1.2 · Define the run record.** Assign a stable run ID and persist the bite identity, base, branch, worktree, stage, attempts, evidence, PR reference and blocked reason as each becomes available. Verify status survives a CLI restart and interrupted persistence leaves a readable record.
   - **Revision / PR** — `3f59603`, [draft PR #2](https://github.com/yubi00/yubi-software-factory/pull/2).
@@ -103,7 +104,7 @@ ImmortalDoc is the pilot. The runner owns worktrees, agent dispatch, retries, ev
 
 Start after the v1 pilot provides real run histories. Select the storage and workflow technology when the required failure and concurrency cases are understood.
 
-**Intake ideas to evaluate** — Let the runner suggest a primary skill from the target repository's committed skills. Show the choice in manual previews, allow an override, and record the chosen skill and rationale with the run. Ask for clarification when the routing is ambiguous. Consider a `--spec` shortcut that reads one committed JSON file per bite for expected behavior and acceptance cases. Keep skill selection in the run approval.
+**Intake idea to evaluate** — Let the runner suggest a primary skill from the target repository's committed skills. Show the choice in manual previews, allow an override, and record the chosen skill and rationale with the run. Ask for clarification when the routing is ambiguous.
 
 - [ ] Phase 7 — Durable execution and audit history
 - [ ] Phase 8 — Parallel bites and policy-controlled merges

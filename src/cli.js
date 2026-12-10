@@ -6,18 +6,32 @@ import { readRun } from './run-store.js';
 import { validateRequest } from './validate.js';
 import { startRun } from './worktree.js';
 
-const approvalOptions = {
-  repo: { type: 'string' },
-  base: { type: 'string' },
+const biteOptions = {
   plan: { type: 'string' },
   phase: { type: 'string' },
   bite: { type: 'string' },
   'expected-behavior': { type: 'string' },
   'acceptance-case': { type: 'string', multiple: true },
-  skill: { type: 'string' },
 };
 
-const requiredApproval = Object.keys(approvalOptions);
+const approvalOptions = {
+  repo: { type: 'string' },
+  base: { type: 'string' },
+  ...biteOptions,
+  skill: { type: 'string' },
+  spec: { type: 'string' },
+};
+
+function requiredApproval(values) {
+  if (values.spec === undefined) return Object.keys(approvalOptions).filter((name) => name !== 'spec');
+
+  const conflicts = Object.keys(biteOptions).filter((name) => Object.hasOwn(values, name));
+  if (conflicts.length) {
+    throw new Error(`Use --spec or individual bite flags. Remove ${conflicts.map((name) => `--${name}`).join(', ')} to use the spec.`);
+  }
+  return ['repo', 'base', 'spec', 'skill'];
+}
+
 const stateOption = { type: 'string' };
 const runOptions = { run: { type: 'string' }, 'state-dir': stateOption };
 const commands = {
@@ -33,12 +47,12 @@ const commands = {
   },
   status: {
     options: runOptions,
-    required: ['run'],
+    required: () => ['run'],
     run: (values) => readRun(stateDir(values), values.run),
   },
   instructions: {
     options: runOptions,
-    required: ['run'],
+    required: () => ['run'],
     run: (values) => resolveInstructions(stateDir(values), values.run),
   },
 };
@@ -47,6 +61,7 @@ const usage = `Usage: node src/cli.js validate --repo <checkout> --base <revisio
   --plan <repo-relative path> --phase <id> --bite <id>
   --expected-behavior <text> --acceptance-case <text> [--acceptance-case <text> ...]
   --skill <feature|debug|optimize|refactor|repo-relative path>
+  node src/cli.js validate --repo <checkout> --base <revision> --spec <repo-relative JSON path> --skill <skill>
   node src/cli.js start <same approval options> [--state-dir <directory>]
   node src/cli.js status --run <run-id> [--state-dir <directory>]
   node src/cli.js instructions --run <run-id> [--state-dir <directory>]`;
@@ -74,7 +89,7 @@ try {
       seen.add(name);
     }
 
-    const missing = required.filter((name) => {
+    const missing = required(values).filter((name) => {
       const value = values[name];
       return Array.isArray(value) ? value.some((item) => !item.trim()) : !value?.trim();
     });
