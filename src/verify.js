@@ -1,10 +1,11 @@
 import { join } from 'node:path';
-import { runCodexSession } from './codex.js';
+import { executedCommand, runCodexSession } from './codex.js';
 import { git } from './git.js';
 import { findPullRequest } from './github.js';
 import { resolveInstructions } from './instructions.js';
 import { acceptanceBaseline } from './qa.js';
 import { readRun, saveRun } from './run-store.js';
+import { collectComparisonBaseline, skillEvidence, workflowFor, workflowInstructions } from './skill-evidence.js';
 import { writeState } from './state-files.js';
 import { checkoutChanges } from './worktree.js';
 
@@ -29,12 +30,14 @@ function checkPublishedHead(run) {
   }
 }
 
-function promptFor(run, sources, baseline) {
+function promptFor(run, sources, baseline, workflow, comparison) {
   return `You are the independent post-build QA agent for this approved bite. Verify the published candidate in this checkout. Do not edit any committed files, tests, Git refs, or the index. Use isolated data and clean up temporary files.
 
 First rerun the saved acceptance test command verbatim as a dedicated tool call with its original exit status. Then exercise the actual project entry point directly against a fresh fixture in separate tool calls. Follow the project's instructions for any applicable build or regression commands and use the freshly built executable for CLI-visible changes when the project calls for it. Verify the approved behavior and inspect relevant persisted effects across calls. Preserve the exit status of each command, including expected nonzero cases.
 
 In checks, list the exact command typed for each direct exercise and any applicable project regression check in execution order. Include a command's expected exit code, expected behavior, and the behavior and persisted effects observed. The acceptance suite is recorded separately. Keep setup and inspection commands separate from the entry point commands so the exit status is visible. Report passed only if the saved acceptance suite and direct checks pass. Otherwise report failed or blocked with a specific summary of the failure or gap.
+
+${workflowInstructions(workflow, comparison)}
 
 Approved scope, instructions, and candidate:
 ${JSON.stringify({
@@ -45,23 +48,13 @@ ${JSON.stringify({
     projectInstructions: sources.instructions,
     selectedSkill: sources.skill,
     acceptanceCommand: baseline.command,
+    baselineFailure: workflow === 'debug' ? { output: baseline.output, summary: baseline.summary } : undefined,
   }, null, 2)}
 `;
 }
 
-function shellCommand(display) {
-  const wrapped = /^(?:"[^"]+"|\S+) (?:-Command|-lc|-c) (.+)$/is.exec(display)?.[1];
-  if (!wrapped) return display.trim();
-
-  // Codex renders the shell argument with adjacent single- and double-quoted segments.
-  const parts = [...wrapped.matchAll(/'([^']*)'|"((?:\\.|[^"\\])*)"|\\(.)|([^\s'"\\]+)/gs)];
-  if (parts.map(([token]) => token).join('') !== wrapped) return display.trim();
-  return parts.map(([, single, double, escaped, bare]) =>
-    single ?? double?.replace(/\\(["\\$`])/g, '$1') ?? escaped ?? bare).join('').trim();
-}
-
-function verifiedEvidence(run, baseline, { report, commands }) {
-  const executed = commands.map((item) => shellCommand(item.command));
+function verifiedEvidence(run, baseline, { report, commands }, workflow, comparison) {
+  const executed = commands.map((item) => executedCommand(item.command));
   const acceptanceIndex = executed.lastIndexOf(baseline.command);
   const acceptance = commands[acceptanceIndex];
   if (!acceptance || acceptance.exit_code !== 0) {
@@ -78,14 +71,14 @@ function verifiedEvidence(run, baseline, { report, commands }) {
   }
 
   let previous = acceptanceIndex;
-  const checks = directChecks.map(({ command, expectedExitCode, expected, observed }) => {
+  const checks = directChecks.map(({ command, expectedExitCode, expected, observed, role }) => {
     const index = executed.indexOf(command?.trim(), previous + 1);
     const execution = commands[index];
     if (!execution || expectedExitCode !== execution.exit_code || !expected?.trim() || !observed?.trim()) {
       throw new Error(`QA check did not match a separate executed command with its expected status and observation. ${command}`);
     }
     previous = index;
-    return { command: execution.command, expectedExitCode, exitCode: execution.exit_code,
+    return { command: execution.command, role, expectedExitCode, exitCode: execution.exit_code,
       output: execution.aggregated_output, expected, observed };
   });
   return {
@@ -97,6 +90,7 @@ function verifiedEvidence(run, baseline, { report, commands }) {
     exitCode: acceptance.exit_code,
     output: acceptance.aggregated_output,
     checks,
+    skillEvidence: skillEvidence(workflow, baseline, comparison, run.pullRequest.headRevision, checks, report.failurePathNotApplicable),
     summary: report.summary,
   };
 }
@@ -108,8 +102,11 @@ export async function verifyRun(stateDir, runId) {
   }
 
   const sources = resolveInstructions(stateDir, runId);
+  const workflow = workflowFor(sources.skill);
   checkPublishedHead(run);
-  if (run.stage === 'qa-verified') return run;
+  const previous = run.evidence.findLast((item) => item.stage === stage);
+  if (run.stage === 'qa-verified' && previous?.sourceRevision === run.pullRequest.headRevision &&
+      (!workflow || previous.skillEvidence?.workflow === workflow)) return run;
 
   const baseline = acceptanceBaseline(run);
   const attempt = {
@@ -126,12 +123,18 @@ export async function verifyRun(stateDir, runId) {
   });
   let evidence;
   try {
-    const session = await runCodexSession({ cwd: run.worktree, prompt: promptFor(run, sources, baseline), schema });
+    let comparison;
+    if (workflow === 'optimize' || workflow === 'refactor') {
+      attempt.baselineReportPath = join(stateDir, 'verification-reports', runId, `${attempt.number}-baseline.json`);
+      comparison = await collectComparisonBaseline(stateDir, run, sources, workflow, attempt.baselineReportPath);
+      checkPublishedHead(run);
+    }
+    const session = await runCodexSession({ cwd: run.worktree, prompt: promptFor(run, sources, baseline, workflow, comparison), schema });
     const reportPath = join(stateDir, 'verification-reports', runId, `${attempt.number}.json`);
     if (!writeState(reportPath, session)) throw new Error('A verification report already exists for this QA attempt.');
     attempt.reportPath = reportPath;
     checkPublishedHead(run);
-    evidence = verifiedEvidence(run, baseline, session);
+    evidence = verifiedEvidence(run, baseline, session, workflow, comparison);
   } catch (error) {
     saveRun(stateDir, {
       ...running,

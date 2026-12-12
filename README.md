@@ -79,6 +79,8 @@ node src/cli.js verify --state-dir "$state" --run $run.runId
 
 A fresh QA session reruns the saved acceptance test command and exercises the project's entry point with isolated data. GitHub must show the open draft at the same commit as the clean run worktree. Look for `qa-verified` and the `post-build-qa` evidence in `status`. It includes the tested commit, command output, and observations of behavior and persisted effects. Repeating `verify` returns the saved evidence while the draft still matches. If an attempt fails, `status` shows the reason and the saved report when available.
 
+Verification also records evidence for the selected workflow. Feature QA checks the requested behavior and any applicable failure path. Debug QA checks the recorded reproduction and the passing regression. Optimize and refactor QA run the same comparison command in a detached checkout of the approved base and in the published candidate. Optimize records the metric, unit, direction, and both values. Refactor compares the observable output. A custom skill can opt into one of these checks with a matching `name` in its frontmatter. For standard workflow runs verified before these checks existed, rerun `verify` to collect the additional evidence.
+
 ## Prepare your own project
 
 Use the [generic project starter](templates/project) for a checkout you want to run through the factory. Adapt `AGENTS.md` with the project's setup and verification commands, add an approved item to `DEV_PLAN.md`, and copy the workflow skills you plan to use. Commit those files before selecting the base revision for a run.

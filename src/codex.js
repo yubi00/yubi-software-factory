@@ -33,6 +33,17 @@ export function recordedCommand(commands, command) {
     typeof item.command === 'string' && normalizeCommand(item.command).includes(expected));
 }
 
+export function executedCommand(display) {
+  const wrapped = /^(?:"[^"]+"|\S+) (?:-Command|-lc|-c) (.+)$/is.exec(display)?.[1];
+  if (!wrapped) return display.trim();
+
+  // Codex renders the shell argument with adjacent single- and double-quoted segments.
+  const parts = [...wrapped.matchAll(/'([^']*)'|"((?:\\.|[^"\\])*)"|\\(.)|([^\s'"\\]+)/gs)];
+  if (parts.map(([token]) => token).join('') !== wrapped) return display.trim();
+  return parts.map(([, single, double, escaped, bare]) =>
+    single ?? double?.replace(/\\(["\\$`])/g, '$1') ?? escaped ?? bare).join('').trim();
+}
+
 export async function runCodexSession({ cwd, prompt, schema }) {
   const [file, ...prefix] = codexCommand();
   const windowsSandbox = process.platform === 'win32' ? ['-c', 'windows.sandbox=unelevated'] : [];

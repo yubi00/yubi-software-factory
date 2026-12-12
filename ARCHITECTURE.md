@@ -66,6 +66,14 @@ Use a fresh Codex QA session after draft publication. Confirm the open draft and
 
 Record the tested commit, acceptance result, and separate entry point command results with QA's observed behavior and persisted effects. Match reported commands to execution events in order so repeated commands retain their individual results. Keep the provider transcript for each completed session, including failed attempts. The runner reuses successful evidence while the draft still matches. A failed attempt leaves the run at `draft-published` for a manual retry. Routing findings, rechecking a revised draft, and recovering an interrupted QA process are later bites.
 
+## Bite 3.2 — Verify evidence for the selected workflow
+
+Keep the selected skill in the target checkout. The four standard skill paths select their evidence rule. A custom path can select a standard rule through the skill's frontmatter name. Other names continue to use project instructions and the entry point checks from Bite 3.1. An existing pass that predates the selected workflow's evidence check remains in history, and `verify` collects the missing evidence in a new attempt.
+
+Use the saved failing acceptance run as the debug reproduction and the passing candidate run as its regression. For feature, require a direct behavior check and a separate failure-path exercise or QA's reason the case does not apply. These classifications depend on QA's interpretation of the approved cases.
+
+For optimize and refactor, dispatch a separate baseline session in a disposable detached worktree at the approved commit. Run the same self-contained comparison command again on the published candidate. Its first output line identifies the executing revision and the runner checks that line before comparing results. Optimize emits one numeric measurement in the agreed unit and the runner checks the direction of change. Refactor emits stable observable output and the runner compares both results directly. Both workflows also require a direct check of the candidate's behavior. Store the baseline transcript alongside the candidate transcript and remove the detached checkout after the baseline session.
+
 ## Run-state snapshots
 
 Concurrent starts on Windows exposed a sharing error when replacing the existing run JSON. Publish each complete update at a new numbered filename with the same atomic hard-link protocol as initial creation. Readers use the latest published version. The original run file remains a readable starting point for runs created before this change. Each update costs one small JSON file and concurrent writers for the same version get a conflict.

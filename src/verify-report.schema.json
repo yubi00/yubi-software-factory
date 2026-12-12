@@ -8,16 +8,18 @@
         "type": "object",
         "properties": {
           "command": { "type": "string" },
+          "role": { "type": "string", "enum": ["behavior", "failure-path", "comparison", "other"] },
           "expectedExitCode": { "type": "integer" },
           "expected": { "type": "string" },
           "observed": { "type": "string" }
         },
-        "required": ["command", "expectedExitCode", "expected", "observed"],
+        "required": ["command", "role", "expectedExitCode", "expected", "observed"],
         "additionalProperties": false
       }
     },
-    "summary": { "type": "string" }
+    "summary": { "type": "string" },
+    "failurePathNotApplicable": { "type": "string" }
   },
-  "required": ["outcome", "checks", "summary"],
+  "required": ["outcome", "checks", "summary", "failurePathNotApplicable"],
   "additionalProperties": false
 }

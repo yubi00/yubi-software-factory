@@ -1,0 +1,13 @@
+{
+  "type": "object",
+  "properties": {
+    "outcome": { "type": "string", "enum": ["captured", "blocked"] },
+    "command": { "type": "string" },
+    "fixture": { "type": "string" },
+    "metric": { "type": "string" },
+    "direction": { "type": "string", "enum": ["lower", "higher", "unchanged"] },
+    "summary": { "type": "string" }
+  },
+  "required": ["outcome", "command", "fixture", "metric", "direction", "summary"],
+  "additionalProperties": false
+}
