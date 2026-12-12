@@ -60,6 +60,12 @@ The local Git CLI commits and pushes the isolated build. Use the GitHub CLI for 
 
 Reserve the destination and staged Git tree in run state before committing. A retry can recognize the same commit by its tree, parent, and run trailer. Check the remote branch and its associated pull request before repeating a push or PR creation. This allows a retry to recover a remote draft when the process stopped before saving the PR number. The draft body links to the approved plan item and acceptance tests, with the recorded baseline and build exit statuses.
 
+## Bite 3.1 — Verify the published candidate through its entry point
+
+Use a fresh Codex QA session after draft publication. Confirm the open draft and clean run worktree match the published commit before dispatch and again before saving a pass. Reuse the pre-build acceptance command, with the existing report fallback for older runs. The saved project instructions and skill supply the target-specific build and entry point commands.
+
+Record the tested commit, acceptance result, and separate entry point command results with QA's observed behavior and persisted effects. Match reported commands to execution events in order so repeated commands retain their individual results. Keep the provider transcript for each completed session, including failed attempts. The runner reuses successful evidence while the draft still matches. A failed attempt leaves the run at `draft-published` for a manual retry. Routing findings, rechecking a revised draft, and recovering an interrupted QA process are later bites.
+
 ## Run-state snapshots
 
 Concurrent starts on Windows exposed a sharing error when replacing the existing run JSON. Publish each complete update at a new numbered filename with the same atomic hard-link protocol as initial creation. Readers use the latest published version. The original run file remains a readable starting point for runs created before this change. Each update costs one small JSON file and concurrent writers for the same version get a conflict.

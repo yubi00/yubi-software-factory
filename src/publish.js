@@ -104,7 +104,7 @@ export function publishRun(stateDir, runId, { remote = 'origin', base }) {
   if (run.publication && (run.publication.remote !== remote || run.publication.base !== base)) {
     throw new Error('Use the remote and base branch already reserved for this run.');
   }
-  if (run.stage === 'draft-published') return run;
+  if (run.pullRequest) return run;
   if (run.stage !== 'built' && run.stage !== 'publishing') throw new Error('Publish requires a built run.');
 
   const previousAttempt = run.attempts.findLast((item) => item.stage === 'publish');

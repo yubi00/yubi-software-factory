@@ -2,27 +2,13 @@ import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { normalizeCommand, recordedCommand, runCodexSession } from './codex.js';
 import { resolveInstructions } from './instructions.js';
+import { acceptanceBaseline } from './qa.js';
 import { readRun, saveRun } from './run-store.js';
-import { readState, writeState } from './state-files.js';
+import { writeState } from './state-files.js';
 import { assertAtBase, checkoutChanges, fileHashes } from './worktree.js';
 
 const schema = new URL('./build-report.schema.json', import.meta.url);
 const maxAttempts = 2;
-
-function baselineFor(run) {
-  const evidence = run.evidence.findLast((item) => item.stage === 'pre-build-qa');
-  if (!evidence?.testFiles?.length || evidence.sourceRevision !== run.approval.baseRevision) {
-    throw new Error('Build requires passing pre-build QA evidence for the approved base.');
-  }
-
-  let command = evidence.testCommand;
-  if (!command) {
-    const attempt = run.attempts.findLast((item) => item.stage === 'pre-build-qa' && item.status === 'passed');
-    if (attempt?.reportPath) command = readState(attempt.reportPath).report?.command;
-  }
-  if (typeof command !== 'string' || !command.trim()) throw new Error('The QA baseline is missing its test command.');
-  return { ...evidence, command: command.trim() };
-}
 
 function inspectBaseline(run, baseline) {
   assertAtBase(run);
@@ -127,7 +113,7 @@ export async function buildRun(stateDir, runId) {
   }
 
   const sources = resolveInstructions(stateDir, runId);
-  const baseline = baselineFor(run);
+  const baseline = acceptanceBaseline(run);
   // Older QA records have a test file list and report, but no hashes.
   baseline.testFileHashes = inspectBaseline(run, baseline);
   const prompt = promptFor(run, sources, baseline);

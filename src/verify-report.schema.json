@@ -1,0 +1,23 @@
+{
+  "type": "object",
+  "properties": {
+    "outcome": { "type": "string", "enum": ["passed", "failed", "blocked"] },
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "command": { "type": "string" },
+          "expectedExitCode": { "type": "integer" },
+          "expected": { "type": "string" },
+          "observed": { "type": "string" }
+        },
+        "required": ["command", "expectedExitCode", "expected", "observed"],
+        "additionalProperties": false
+      }
+    },
+    "summary": { "type": "string" }
+  },
+  "required": ["outcome", "checks", "summary"],
+  "additionalProperties": false
+}

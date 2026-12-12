@@ -2,10 +2,25 @@ import { join } from 'node:path';
 import { recordedCommand, runCodexSession } from './codex.js';
 import { resolveInstructions } from './instructions.js';
 import { readRun, saveRun } from './run-store.js';
-import { writeState } from './state-files.js';
+import { readState, writeState } from './state-files.js';
 import { assertAtBase, checkoutChanges, fileHashes } from './worktree.js';
 
 const schema = new URL('./qa-report.schema.json', import.meta.url);
+
+export function acceptanceBaseline(run) {
+  const evidence = run.evidence.findLast((item) => item.stage === 'pre-build-qa');
+  if (!evidence?.testFiles?.length || evidence.sourceRevision !== run.approval.baseRevision) {
+    throw new Error('This stage requires pre-build QA evidence for the approved base.');
+  }
+
+  let command = evidence.testCommand;
+  if (!command) {
+    const attempt = run.attempts.findLast((item) => item.stage === 'pre-build-qa' && item.status === 'passed');
+    if (attempt?.reportPath) command = readState(attempt.reportPath).report?.command;
+  }
+  if (typeof command !== 'string' || !command.trim()) throw new Error('The QA baseline is missing its test command.');
+  return { ...evidence, command: command.trim() };
+}
 
 function promptFor(run, sources) {
   const context = {

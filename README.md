@@ -71,6 +71,14 @@ node src/cli.js publish --state-dir "$state" --run $run.runId --base main
 
 Look for `draft-published` and the saved `pullRequest` number, URL, and head revision. The draft links the approved plan item and acceptance tests and records their exit statuses. If publication stops partway through, repeat the same command to reconcile the commit, pushed branch, and draft.
 
+## Verify the draft through the real entry point
+
+```powershell
+node src/cli.js verify --state-dir "$state" --run $run.runId
+```
+
+A fresh QA session reruns the saved acceptance test command and exercises the project's entry point with isolated data. GitHub must show the open draft at the same commit as the clean run worktree. Look for `qa-verified` and the `post-build-qa` evidence in `status`. It includes the tested commit, command output, and observations of behavior and persisted effects. Repeating `verify` returns the saved evidence while the draft still matches. If an attempt fails, `status` shows the reason and the saved report when available.
+
 ## Prepare your own project
 
 Use the [generic project starter](templates/project) for a checkout you want to run through the factory. Adapt `AGENTS.md` with the project's setup and verification commands, add an approved item to `DEV_PLAN.md`, and copy the workflow skills you plan to use. Commit those files before selecting the base revision for a run.
